@@ -362,6 +362,112 @@ function main() {
 
   fs.mkdirSync(OUTPUT_DIR, { recursive: true });
 
+  // Compile study notes (content/notes/*.md)
+  const NOTES_DIR = path.join(CONTENT_DIR, 'notes');
+  const noteMap = new Map();
+  let noteSvgCount = 0;
+
+  if (!fs.existsSync(NOTES_DIR)) {
+    errors.push(`Missing notes directory: ${NOTES_DIR}`);
+  } else {
+    const noteFiles = fs
+      .readdirSync(NOTES_DIR)
+      .filter((f) => f.endsWith('.md'))
+      .sort((a, b) => a.localeCompare(b, 'en'));
+
+    for (const file of noteFiles) {
+      const filePath = path.join(NOTES_DIR, file);
+      const raw = fs.readFileSync(filePath, 'utf8').replace(/\r\n/g, '\n');
+      const blocks = raw
+        .split(/\n===\n|^===\n|\n===$/m)
+        .map((b) => b.trim())
+        .filter(Boolean);
+
+      for (let idx = 0; idx < blocks.length; idx++) {
+        const block = blocks[idx];
+        if (!block.startsWith('---')) {
+          errors.push(`notes/${file} block #${idx + 1}: missing leading YAML frontmatter`);
+          continue;
+        }
+        const fmEnd = block.indexOf('\n---', 3);
+        if (fmEnd === -1) {
+          errors.push(`notes/${file} block #${idx + 1}: unclosed YAML frontmatter`);
+          continue;
+        }
+        const fmRaw = block.slice(4, fmEnd);
+        const body = block.slice(fmEnd + 4).trim();
+
+        let meta;
+        try {
+          meta = yaml.load(fmRaw);
+        } catch (err) {
+          errors.push(`notes/${file} block #${idx + 1}: YAML parse error: ${err.message}`);
+          continue;
+        }
+
+        if (!meta || !meta.id) {
+          errors.push(`notes/${file} block #${idx + 1}: missing id in YAML`);
+          continue;
+        }
+
+        const noteId = String(meta.id);
+        const noteNum = Number(meta.noteNumber);
+        const kw = Array.isArray(meta.keywords) ? meta.keywords.map(String) : [];
+        const hasDiag = Boolean(meta.hasDiagram);
+        const blockSvgs = countSvgs(body);
+        noteSvgCount += blockSvgs;
+
+        if (noteId.endsWith('-cont')) {
+          const baseId = noteId.replace(/-cont$/, '');
+          const base = noteMap.get(baseId);
+          if (!base) {
+            errors.push(`notes/${file}: continuation block ${noteId} missing base ${baseId}`);
+            continue;
+          }
+          base.content = `${base.content}\n\n${body}`;
+          base.keywords = [...new Set([...base.keywords, ...kw])];
+          base.hasDiagram = Boolean(base.hasDiagram || hasDiag);
+          base.svgCount += blockSvgs;
+          base.searchText = toSearchSnippet(base.content, 600);
+        } else {
+          if (noteMap.has(noteId)) {
+            errors.push(`notes/${file}: duplicate note id ${noteId}`);
+            continue;
+          }
+          noteMap.set(noteId, {
+            id: noteId,
+            noteNumber: noteNum,
+            title: String(meta.title ?? ''),
+            chapter: String(meta.chapter ?? ''),
+            keywords: kw,
+            hasDiagram: hasDiag,
+            svgCount: blockSvgs,
+            content: body,
+            searchText: toSearchSnippet(body, 600),
+          });
+        }
+      }
+    }
+  }
+
+  const notes = [...noteMap.values()].sort((a, b) => a.noteNumber - b.noteNumber);
+  const noteChapters = [...new Set(notes.map((n) => n.chapter))];
+
+  fs.writeFileSync(
+    path.join(OUTPUT_DIR, 'notes.json'),
+    JSON.stringify({
+      generatedAt: new Date().toISOString(),
+      stats: {
+        noteCount: notes.length,
+        svgCount: noteSvgCount,
+        chapterCount: noteChapters.length,
+      },
+      chapters: noteChapters,
+      notes,
+    }),
+    'utf8'
+  );
+
   const indexPayload = {
     generatedAt: new Date().toISOString(),
     stats: {
@@ -369,12 +475,15 @@ function main() {
       variantCount,
       totalCount: questions.length + variantCount,
       svgCount,
+      noteCount: notes.length,
+      noteSvgCount,
       errorCount: errors.length,
     },
     volumes,
     chapters,
     chaptersByVolume,
     questionTypes,
+    noteChapters,
     items: indexItems,
   };
 
@@ -389,11 +498,14 @@ function main() {
     );
   }
 
-  console.log('=== 《瞿門秘笈》題庫編譯驗證統計 ===');
+  console.log('=== 《瞿門秘笈》題庫與重點整理編譯驗證統計 ===');
   console.log(`原題數量 (Original) : ${questions.length}`);
   console.log(`變體數量 (Variants) : ${variantCount}`);
   console.log(`總題量   (Total)    : ${questions.length + variantCount}`);
-  console.log(`內嵌 SVG (SVGs)     : ${svgCount}`);
+  console.log(`題庫 SVG (Q SVGs)   : ${svgCount}`);
+  console.log(`重點條目 (Notes)    : ${notes.length}`);
+  console.log(`重點 SVG (N SVGs)   : ${noteSvgCount}`);
+  console.log(`重點章節 (N Chaps)  : ${noteChapters.length}`);
   console.log(`解析失敗 (Errors)   : ${errors.length}`);
   console.log(`不重複 ID (Unique)  : ${idSet.size}`);
   console.log(`動態章節數 (Chaps)  : ${chapters.length}`);
@@ -408,7 +520,9 @@ function main() {
   const assertions = [
     ['原題 = 797', questions.length === 797],
     ['變體 = 1594', variantCount === 1594],
-    ['SVG = 206', svgCount === 206],
+    ['題庫 SVG = 206', svgCount === 206],
+    ['重點條目 = 64', notes.length === 64],
+    ['重點 SVG = 40', noteSvgCount === 40],
     ['解析失敗 = 0', errors.length === 0],
     ['不重複 ID = 797', idSet.size === 797],
   ];

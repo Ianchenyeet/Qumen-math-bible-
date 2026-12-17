@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   AlertCircle,
   Bookmark,
@@ -9,6 +10,7 @@ import {
   Eye,
   Lightbulb,
   RotateCcw,
+  ScrollText,
   Star,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
@@ -29,8 +31,9 @@ export function QuestionCard({
   initialVersion = 'original',
   onAttempted,
 }: QuestionCardProps) {
-  const { progress, toggleQuestionFlag } = useApp();
+  const { indexData, progress, toggleQuestionFlag } = useApp();
   const status = progress[question.id] ?? {};
+  const hasChapterNotes = Boolean(indexData?.noteChapters?.includes(question.chapter));
 
   const [activeVersion, setActiveVersion] = useState<VersionKey>(initialVersion);
   const [selectedOptions, setSelectedOptions] = useState<string[]>([]);
@@ -462,6 +465,16 @@ export function QuestionCard({
           <Bookmark className="w-3.5 h-3.5" />
           <span>{status.bookmarked ? '已珍藏' : '珍藏書籤'}</span>
         </button>
+
+        {hasChapterNotes && (
+          <Link
+            to={`/notes?chapter=${encodeURIComponent(question.chapter)}`}
+            className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-xs font-serif-tc border border-[var(--mineral-blue)]/50 text-[var(--mineral-blue)] hover:bg-[var(--mineral-blue)]/10 transition-colors"
+          >
+            <ScrollText className="w-3.5 h-3.5" />
+            <span>查看本章節重點</span>
+          </Link>
+        )}
       </div>
     </article>
   );

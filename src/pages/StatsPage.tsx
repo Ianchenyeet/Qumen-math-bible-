@@ -4,7 +4,8 @@ import { useApp } from '../context/AppContext';
 import { exportProgressJson, validateImportedProgress } from '../lib/storage';
 
 export function StatsPage() {
-  const { indexData, progress, replaceProgress, mergeProgress, clearProgress } = useApp();
+  const { indexData, progress, notesProgress, replaceProgress, mergeProgress, clearProgress } =
+    useApp();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
@@ -47,10 +48,18 @@ export function StatsPage() {
         setNotice({ type: 'err', text: '匯入失敗：JSON 格式不符合《瞿門秘笈》備份格式。' });
         return;
       }
-      const count = Object.keys(valid).length;
-      if (window.confirm(`偵測到 ${count} 筆修習紀錄。按「確定」合併至現有進度，按「取消」則略過。`)) {
-        mergeProgress(valid);
-        setNotice({ type: 'ok', text: `成功匯入並合併 ${count} 筆修習紀錄。` });
+      const qCount = Object.keys(valid.progress).length;
+      const nCount = Object.keys(valid.notesProgress).length;
+      if (
+        window.confirm(
+          `偵測到 ${qCount} 筆題庫紀錄與 ${nCount} 筆重點紀錄。按「確定」合併至現有進度，按「取消」則略過。`
+        )
+      ) {
+        mergeProgress(valid.progress, valid.notesProgress);
+        setNotice({
+          type: 'ok',
+          text: `成功匯入並合併 ${qCount} 筆題庫紀錄與 ${nCount} 筆重點紀錄。`,
+        });
       }
     } catch {
       setNotice({ type: 'err', text: '匯入失敗：無法解析 JSON 檔案。' });
@@ -125,7 +134,7 @@ export function StatsPage() {
         <div className="flex flex-wrap items-center gap-3 pt-1">
           <button
             type="button"
-            onClick={() => exportProgressJson(progress)}
+            onClick={() => exportProgressJson(progress, notesProgress)}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-sm bg-[var(--mineral-blue)] hover:opacity-90 text-[#faf7f0] text-sm font-serif-tc cursor-pointer"
           >
             <Download className="w-4 h-4" />

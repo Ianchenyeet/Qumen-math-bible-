@@ -1,7 +1,21 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { fetchIndex } from '../lib/dataLoader';
-import { applyTheme, getSavedTheme, loadProgress, saveProgress } from '../lib/storage';
-import type { IndexData, QuestionStatus, Theme, UserProgressMap } from '../types/question';
+import {
+  applyTheme,
+  getSavedTheme,
+  loadNotesProgress,
+  loadProgress,
+  saveNotesProgress,
+  saveProgress,
+} from '../lib/storage';
+import type {
+  IndexData,
+  NotesProgressMap,
+  NoteStatus,
+  QuestionStatus,
+  Theme,
+  UserProgressMap,
+} from '../types/question';
 
 interface AppContextValue {
   theme: Theme;
@@ -10,9 +24,11 @@ interface AppContextValue {
   indexLoading: boolean;
   indexError: string | null;
   progress: UserProgressMap;
+  notesProgress: NotesProgressMap;
   toggleQuestionFlag: (id: string, flag: 'mastered' | 'wrong' | 'bookmarked') => void;
-  replaceProgress: (next: UserProgressMap) => void;
-  mergeProgress: (incoming: UserProgressMap) => void;
+  toggleNoteFlag: (id: string, flag: 'read' | 'bookmarked') => void;
+  replaceProgress: (next: UserProgressMap, nextNotes?: NotesProgressMap) => void;
+  mergeProgress: (incoming: UserProgressMap, incomingNotes?: NotesProgressMap) => void;
   clearProgress: () => void;
 }
 
@@ -24,6 +40,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [indexLoading, setIndexLoading] = useState<boolean>(true);
   const [indexError, setIndexError] = useState<string | null>(null);
   const [progress, setProgress] = useState<UserProgressMap>(() => loadProgress());
+  const [notesProgress, setNotesProgress] = useState<NotesProgressMap>(() => loadNotesProgress());
 
   useEffect(() => {
     applyTheme(theme);
@@ -63,7 +80,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const nextVal = !cur[flag];
         if (nextVal) {
           cur[flag] = true;
-          // Mutually exclusive convenience: marking mastered clears wrong
           if (flag === 'mastered') delete cur.wrong;
           if (flag === 'wrong') delete cur.mastered;
         } else {
@@ -84,31 +100,77 @@ export function AppProvider({ children }: { children: ReactNode }) {
     []
   );
 
-  const replaceProgress = useCallback((next: UserProgressMap) => {
-    saveProgress(next);
-    setProgress(next);
-  }, []);
-
-  const mergeProgress = useCallback((incoming: UserProgressMap) => {
-    setProgress((prev) => {
-      const merged: UserProgressMap = { ...prev };
-      for (const [id, status] of Object.entries(incoming)) {
-        const cur = merged[id] ?? {};
-        merged[id] = {
-          mastered: status.mastered || cur.mastered || undefined,
-          wrong: status.wrong || cur.wrong || undefined,
-          bookmarked: status.bookmarked || cur.bookmarked || undefined,
-          updatedAt: Math.max(status.updatedAt ?? 0, cur.updatedAt ?? 0) || Date.now(),
-        };
+  const toggleNoteFlag = useCallback((id: string, flag: 'read' | 'bookmarked') => {
+    setNotesProgress((prev) => {
+      const cur: NoteStatus = { ...(prev[id] ?? {}) };
+      const nextVal = !cur[flag];
+      if (nextVal) {
+        cur[flag] = true;
+      } else {
+        delete cur[flag];
       }
-      saveProgress(merged);
-      return merged;
+      cur.updatedAt = Date.now();
+
+      const nextMap = { ...prev };
+      if (!cur.read && !cur.bookmarked) {
+        delete nextMap[id];
+      } else {
+        nextMap[id] = cur;
+      }
+      saveNotesProgress(nextMap);
+      return nextMap;
     });
   }, []);
+
+  const replaceProgress = useCallback(
+    (next: UserProgressMap, nextNotes: NotesProgressMap = {}) => {
+      saveProgress(next);
+      setProgress(next);
+      saveNotesProgress(nextNotes);
+      setNotesProgress(nextNotes);
+    },
+    []
+  );
+
+  const mergeProgress = useCallback(
+    (incoming: UserProgressMap, incomingNotes: NotesProgressMap = {}) => {
+      setProgress((prev) => {
+        const merged: UserProgressMap = { ...prev };
+        for (const [id, status] of Object.entries(incoming)) {
+          const cur = merged[id] ?? {};
+          merged[id] = {
+            mastered: status.mastered || cur.mastered || undefined,
+            wrong: status.wrong || cur.wrong || undefined,
+            bookmarked: status.bookmarked || cur.bookmarked || undefined,
+            updatedAt: Math.max(status.updatedAt ?? 0, cur.updatedAt ?? 0) || Date.now(),
+          };
+        }
+        saveProgress(merged);
+        return merged;
+      });
+
+      setNotesProgress((prev) => {
+        const merged: NotesProgressMap = { ...prev };
+        for (const [id, status] of Object.entries(incomingNotes)) {
+          const cur = merged[id] ?? {};
+          merged[id] = {
+            read: status.read || cur.read || undefined,
+            bookmarked: status.bookmarked || cur.bookmarked || undefined,
+            updatedAt: Math.max(status.updatedAt ?? 0, cur.updatedAt ?? 0) || Date.now(),
+          };
+        }
+        saveNotesProgress(merged);
+        return merged;
+      });
+    },
+    []
+  );
 
   const clearProgress = useCallback(() => {
     saveProgress({});
     setProgress({});
+    saveNotesProgress({});
+    setNotesProgress({});
   }, []);
 
   return (
@@ -120,7 +182,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         indexLoading,
         indexError,
         progress,
+        notesProgress,
         toggleQuestionFlag,
+        toggleNoteFlag,
         replaceProgress,
         mergeProgress,
         clearProgress,

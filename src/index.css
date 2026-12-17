@@ -144,3 +144,41 @@
   background-color: var(--bg-subtle);
   font-size: 0.875em;
 }
+
+.math-content h2 {
+  font-family: 'Noto Serif TC', 'Songti TC', 'PMingLiU', serif;
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: var(--text-ink);
+  margin-top: 1.25rem;
+  margin-bottom: 0.65rem;
+  padding-bottom: 0.35rem;
+  border-bottom: 1px solid var(--border-ink);
+}
+
+.math-content h2:first-child {
+  margin-top: 0;
+}
+
+.math-content h3 {
+  font-family: 'Noto Serif TC', 'Songti TC', 'PMingLiU', serif;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--mineral-blue);
+  margin-top: 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.math-content blockquote {
+  border-left: 3px solid var(--gold-ochre);
+  padding: 0.5rem 0.9rem;
+  margin: 0.75rem 0;
+  background-color: var(--bg-subtle);
+  border-radius: 0 0.25rem 0.25rem 0;
+}
+
+.math-content hr {
+  border: 0;
+  border-top: 1px solid var(--border-ink);
+  margin: 1rem 0;
+}

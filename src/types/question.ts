@@ -64,14 +64,48 @@ export interface IndexData {
     variantCount: number;
     totalCount: number;
     svgCount: number;
+    noteCount?: number;
+    noteSvgCount?: number;
     errorCount: number;
   };
   volumes: number[];
   chapters: string[];
   chaptersByVolume: Record<string, string[]>;
   questionTypes: string[];
+  noteChapters?: string[];
   items: IndexItem[];
 }
+
+export interface NoteItem {
+  id: string;
+  noteNumber: number;
+  title: string;
+  chapter: string;
+  keywords: string[];
+  hasDiagram: boolean;
+  svgCount: number;
+  content: string;
+  searchText: string;
+}
+
+export interface NotesData {
+  generatedAt: string;
+  stats: {
+    noteCount: number;
+    svgCount: number;
+    chapterCount: number;
+  };
+  chapters: string[];
+  notes: NoteItem[];
+}
+
+export interface NoteStatus {
+  read?: boolean;
+  bookmarked?: boolean;
+  updatedAt?: number;
+}
+
+export type NotesProgressMap = Record<string, NoteStatus>;
 
 export interface VolumeData {
   volume: number;

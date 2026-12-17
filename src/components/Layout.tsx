@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import { BarChart3, BookOpen, Moon, Shuffle, Sun } from 'lucide-react';
+import { BarChart3, BookOpen, Moon, ScrollText, Shuffle, Sun } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { FooterInkMist } from './InkLandscape';
 import { SealStamp } from './SealStamp';
@@ -37,10 +37,14 @@ export function Layout({ children }: { children: ReactNode }) {
             </div>
           </Link>
 
-          <nav className="flex items-center gap-1 sm:gap-4 h-full">
+          <nav className="flex items-center gap-1 sm:gap-3 h-full">
             <NavLink to="/" end className={navClass}>
               <BookOpen className="w-4 h-4" />
               <span className="hidden sm:inline font-serif-tc tracking-wide">卷目總覽</span>
+            </NavLink>
+            <NavLink to="/notes" className={navClass}>
+              <ScrollText className="w-4 h-4" />
+              <span className="hidden sm:inline font-serif-tc tracking-wide">重點整理</span>
             </NavLink>
             <NavLink to="/practice" className={navClass}>
               <Shuffle className="w-4 h-4" />
@@ -91,7 +95,8 @@ export function Layout({ children }: { children: ReactNode }) {
           <p className="tracking-wide">
             共收錄 {indexData?.stats.originalCount ?? 797} 題原題 ·{' '}
             {indexData?.stats.variantCount ?? 1594} 題變體（總計{' '}
-            {indexData?.stats.totalCount ?? 2391} 題）
+            {indexData?.stats.totalCount ?? 2391} 題）· {indexData?.stats.noteCount ?? 64}{' '}
+            條數 A 核心重點整理
           </p>
         </div>
       </footer>

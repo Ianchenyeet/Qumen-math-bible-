@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
   Bookmark,
@@ -23,15 +23,31 @@ const PAGE_SIZE = 20;
 
 export function BrowsePage() {
   const { indexData, indexLoading, indexError, progress } = useApp();
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(() => searchParams.get('q') ?? '');
   const [volumeFilter, setVolumeFilter] = useState<string>('all');
-  const [chapterFilter, setChapterFilter] = useState<string>('all');
+  const [chapterFilter, setChapterFilter] = useState<string>(
+    () => searchParams.get('chapter') ?? 'all'
+  );
   const [typeFilter, setTypeFilter] = useState<string>('all');
   const [difficultyFilter, setDifficultyFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [showFilters, setShowFilters] = useState(true);
   const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    const ch = searchParams.get('chapter');
+    const q = searchParams.get('q');
+    if (ch !== null) {
+      setChapterFilter(ch || 'all');
+      setPage(1);
+    }
+    if (q !== null) {
+      setQuery(q);
+      setPage(1);
+    }
+  }, [searchParams]);
 
   const availableChapters = useMemo(() => {
     if (!indexData) return [];
@@ -109,6 +125,7 @@ export function BrowsePage() {
     setDifficultyFilter('all');
     setStatusFilter('all');
     setPage(1);
+    setSearchParams({}, { replace: true });
   };
 
   if (indexLoading) {

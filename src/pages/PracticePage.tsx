@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { ChevronRight, Play, RotateCcw, Shuffle } from 'lucide-react';
 import { QuestionCard, type VersionKey } from '../components/QuestionCard';
 import { SealStamp } from '../components/SealStamp';
@@ -13,9 +14,20 @@ interface DrawnItem {
 
 export function PracticePage() {
   const { indexData, progress } = useApp();
+  const [searchParams] = useSearchParams();
 
   const [selectedVolumes, setSelectedVolumes] = useState<number[]>([1, 2, 3]);
-  const [selectedChapters, setSelectedChapters] = useState<string[]>([]);
+  const [selectedChapters, setSelectedChapters] = useState<string[]>(() => {
+    const ch = searchParams.get('chapter');
+    return ch ? [ch] : [];
+  });
+
+  useEffect(() => {
+    const ch = searchParams.get('chapter');
+    if (ch) {
+      setSelectedChapters([ch]);
+    }
+  }, [searchParams]);
   const [count, setCount] = useState<number>(10);
   const [statusPool, setStatusPool] = useState<StatusFilter>('all');
   const [includeVariants, setIncludeVariants] = useState<boolean>(true);

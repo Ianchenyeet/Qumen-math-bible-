@@ -1,6 +1,7 @@
-import type { IndexData, Question, VolumeData } from '../types/question';
+import type { IndexData, NotesData, Question, VolumeData } from '../types/question';
 
 let indexCache: IndexData | null = null;
+let notesCache: NotesData | null = null;
 const volumeCache = new Map<number, Map<string, Question>>();
 
 export async function fetchIndex(): Promise<IndexData> {
@@ -11,6 +12,17 @@ export async function fetchIndex(): Promise<IndexData> {
   }
   const data: IndexData = await res.json();
   indexCache = data;
+  return data;
+}
+
+export async function fetchNotes(): Promise<NotesData> {
+  if (notesCache) return notesCache;
+  const res = await fetch('/data/notes.json');
+  if (!res.ok) {
+    throw new Error(`無法載入重點整理 (${res.status})`);
+  }
+  const data: NotesData = await res.json();
+  notesCache = data;
   return data;
 }
 

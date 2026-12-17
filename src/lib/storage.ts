@@ -1,7 +1,14 @@
-import type { QuestionStatus, Theme, UserProgressMap } from '../types/question';
+import type {
+  NotesProgressMap,
+  NoteStatus,
+  QuestionStatus,
+  Theme,
+  UserProgressMap,
+} from '../types/question';
 
 const THEME_KEY = 'qumen_theme';
 const PROGRESS_KEY = 'qumen_progress_v1';
+const NOTES_PROGRESS_KEY = 'qumen_notes_progress_v1';
 
 export function getSavedTheme(): Theme {
   try {
@@ -49,13 +56,41 @@ export function saveProgress(progress: UserProgressMap): void {
   }
 }
 
-export function validateImportedProgress(data: unknown): UserProgressMap | null {
+export function loadNotesProgress(): NotesProgressMap {
+  try {
+    const raw = localStorage.getItem(NOTES_PROGRESS_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return parsed as NotesProgressMap;
+    }
+  } catch {
+    // ignore
+  }
+  return {};
+}
+
+export function saveNotesProgress(progress: NotesProgressMap): void {
+  try {
+    localStorage.setItem(NOTES_PROGRESS_KEY, JSON.stringify(progress));
+  } catch {
+    // ignore
+  }
+}
+
+export interface ImportedBackup {
+  progress: UserProgressMap;
+  notesProgress: NotesProgressMap;
+}
+
+export function validateImportedProgress(data: unknown): ImportedBackup | null {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
 
+  const obj = data as Record<string, unknown>;
   const source =
-    'progress' in data && typeof (data as Record<string, unknown>).progress === 'object'
-      ? ((data as Record<string, unknown>).progress as Record<string, unknown>)
-      : (data as Record<string, unknown>);
+    'progress' in obj && typeof obj.progress === 'object'
+      ? (obj.progress as Record<string, unknown>)
+      : obj;
 
   if (!source || typeof source !== 'object' || Array.isArray(source)) return null;
 
@@ -73,15 +108,42 @@ export function validateImportedProgress(data: unknown): UserProgressMap | null 
       cleaned[key] = status;
     }
   }
-  return cleaned;
+
+  const cleanedNotes: NotesProgressMap = {};
+  const notesSource =
+    'notesProgress' in obj &&
+    obj.notesProgress &&
+    typeof obj.notesProgress === 'object' &&
+    !Array.isArray(obj.notesProgress)
+      ? (obj.notesProgress as Record<string, unknown>)
+      : {};
+
+  for (const [key, val] of Object.entries(notesSource)) {
+    if (!/^N-\d+$/i.test(key)) continue;
+    if (!val || typeof val !== 'object' || Array.isArray(val)) continue;
+    const item = val as Record<string, unknown>;
+    const status: NoteStatus = {};
+    if (item.read === true) status.read = true;
+    if (item.bookmarked === true) status.bookmarked = true;
+    if (typeof item.updatedAt === 'number') status.updatedAt = item.updatedAt;
+    if (status.read || status.bookmarked) {
+      cleanedNotes[key] = status;
+    }
+  }
+
+  return { progress: cleaned, notesProgress: cleanedNotes };
 }
 
-export function exportProgressJson(progress: UserProgressMap): void {
+export function exportProgressJson(
+  progress: UserProgressMap,
+  notesProgress: NotesProgressMap = {}
+): void {
   const payload = {
     app: 'qumen-math',
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
     progress,
+    notesProgress,
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
