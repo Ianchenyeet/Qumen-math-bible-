@@ -53,6 +53,7 @@ export interface IndexItem {
   needsReview: boolean;
   hasSvg: boolean;
   variantTitles: string[];
+  preview: string;
   searchText: string;
 }
 

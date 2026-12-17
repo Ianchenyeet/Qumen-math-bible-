@@ -150,6 +150,52 @@ function toSearchSnippet(text, maxLen = 280) {
     .slice(0, maxLen);
 }
 
+/**
+ * Produce a math-safe preview string (<= maxLen) without splitting inside $...$ expressions.
+ */
+function toMathPreview(stem, maxLen = 160) {
+  if (!stem) return '';
+  const normalized = stem
+    .replace(/<svg[\s\S]*?<\/svg>/g, '［附圖］')
+    .replace(/\$\$([\s\S]*?)\$\$/g, (_, expr) => `$${expr.trim()}$`)
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (normalized.length <= maxLen) return normalized;
+
+  const mathRegex = /\$(?!\$)((?:\\.|[^$\\])+?)\$/g;
+  const parts = [];
+  let lastIndex = 0;
+  let m;
+  while ((m = mathRegex.exec(normalized)) !== null) {
+    if (m.index > lastIndex) {
+      parts.push({ type: 'text', value: normalized.slice(lastIndex, m.index) });
+    }
+    parts.push({ type: 'math', value: m[0] });
+    lastIndex = m.index + m[0].length;
+  }
+  if (lastIndex < normalized.length) {
+    parts.push({ type: 'text', value: normalized.slice(lastIndex) });
+  }
+
+  let out = '';
+  let truncated = false;
+  for (const part of parts) {
+    if (out.length + part.value.length <= maxLen) {
+      out += part.value;
+    } else {
+      if (part.type === 'text') {
+        const remaining = maxLen - out.length;
+        if (remaining > 0) out += part.value.slice(0, remaining);
+      }
+      truncated = true;
+      break;
+    }
+  }
+
+  return truncated ? `${out.trimEnd()}…` : out;
+}
+
 function main() {
   const questions = [];
   const errors = [];
@@ -307,6 +353,7 @@ function main() {
     needsReview: q.needsReview,
     hasSvg: q.hasSvg,
     variantTitles: q.variants.map((v) => v.title),
+    preview: toMathPreview(q.original.stem, 160),
     searchText: [
       toSearchSnippet(q.original.stem, 240),
       ...q.variants.map((v) => v.title),

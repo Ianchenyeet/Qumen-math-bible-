@@ -14,6 +14,7 @@ import {
   Star,
 } from 'lucide-react';
 import { HeroInkBanner } from '../components/InkLandscape';
+import { MathPreview } from '../components/MathPreview';
 import { SealStamp } from '../components/SealStamp';
 import { useApp } from '../context/AppContext';
 import type { StatusFilter } from '../types/question';
@@ -395,9 +396,7 @@ export function BrowsePage() {
                   </div>
                 </div>
 
-                <p className="text-sm text-[var(--text-ink)]/90 line-clamp-2 leading-relaxed">
-                  {item.searchText}
-                </p>
+                <MathPreview content={item.preview} />
 
                 {item.topics.length > 0 && (
                   <div className="flex flex-wrap gap-1.5 mt-2.5">
