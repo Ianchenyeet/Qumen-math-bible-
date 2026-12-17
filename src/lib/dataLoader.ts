@@ -5,6 +5,7 @@ let notesCache: NotesData | null = null;
 const volumeCache = new Map<number, Map<string, Question>>();
 
 const RETRY_DELAYS_MS = [600, 1500];
+const DATA_VERSION = '2';
 
 async function fetchJsonWithRetry<T>(
   url: string,
@@ -39,14 +40,14 @@ async function fetchJsonWithRetry<T>(
 
 export async function fetchIndex(): Promise<IndexData> {
   if (indexCache) return indexCache;
-  const data = await fetchJsonWithRetry<IndexData>('/data/index.json');
+  const data = await fetchJsonWithRetry<IndexData>(`/data/index.json?v=${DATA_VERSION}`);
   indexCache = data;
   return data;
 }
 
 export async function fetchNotes(): Promise<NotesData> {
   if (notesCache) return notesCache;
-  const data = await fetchJsonWithRetry<NotesData>('/data/notes.json');
+  const data = await fetchJsonWithRetry<NotesData>(`/data/notes.json?v=${DATA_VERSION}`);
   notesCache = data;
   return data;
 }
@@ -55,7 +56,7 @@ export async function fetchVolumeMap(volume: number): Promise<Map<string, Questi
   const cached = volumeCache.get(volume);
   if (cached) return cached;
 
-  const data = await fetchJsonWithRetry<VolumeData>(`/data/vol${volume}.json`);
+  const data = await fetchJsonWithRetry<VolumeData>(`/data/vol${volume}.json?v=${DATA_VERSION}`);
   const map = new Map<string, Question>();
   for (const q of data.questions) {
     map.set(q.id, q);

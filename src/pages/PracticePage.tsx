@@ -21,7 +21,7 @@ import { MathContent } from '../components/MathContent';
 import { SealStamp } from '../components/SealStamp';
 import { useApp } from '../context/AppContext';
 import { fetchQuestionById, fetchVolumeMap } from '../lib/dataLoader';
-import { gradeFillBlanks } from '../lib/grading';
+import { getFillSpec, gradeFillBlanks } from '../lib/grading';
 import type {
   ExamItemRecord,
   ExamItemVersion,
@@ -338,7 +338,8 @@ export function PracticePage() {
         return { ...it, grade: isCorrect ? 'correct' : 'wrong' };
       }
 
-      const fillRes = gradeFillBlanks(it.userBlanks, sec.fillBlanks ?? []);
+      const fillSpec = getFillSpec(sec);
+      const fillRes = gradeFillBlanks(it.userBlanks, fillSpec.fillBlanks);
       return { ...it, grade: fillRes.isAllCorrect ? 'correct' : 'wrong' };
     });
 
@@ -708,26 +709,29 @@ export function PracticePage() {
                     )}
 
                     {/* GSAT Fill-in-the-blank for non-choice questions */}
-                    {!isChoice && sec.fillTemplate && sec.fillBlanks && (
-                      <FillBlankInput
-                        template={sec.fillTemplate}
-                        blanks={sec.fillBlanks}
-                        values={item.userBlanks ?? []}
-                        disabled={isGraded}
-                        graded={isGraded}
-                        perBlankResults={
-                          isGraded
-                            ? gradeFillBlanks(item.userBlanks, sec.fillBlanks).perBlank
-                            : undefined
-                        }
-                        onChange={(nextBlanks) =>
-                          updateExamItem(item.key, (cur) => ({
-                            ...cur,
-                            userBlanks: nextBlanks,
-                          }))
-                        }
-                      />
-                    )}
+                    {!isChoice && (() => {
+                      const fillSpec = getFillSpec(sec);
+                      return (
+                        <FillBlankInput
+                          template={fillSpec.fillTemplate}
+                          blanks={fillSpec.fillBlanks}
+                          values={item.userBlanks ?? []}
+                          disabled={isGraded}
+                          graded={isGraded}
+                          perBlankResults={
+                            isGraded
+                              ? gradeFillBlanks(item.userBlanks, fillSpec.fillBlanks).perBlank
+                              : undefined
+                          }
+                          onChange={(nextBlanks) =>
+                            updateExamItem(item.key, (cur) => ({
+                              ...cur,
+                              userBlanks: nextBlanks,
+                            }))
+                          }
+                        />
+                      );
+                    })()}
 
                     {/* Post-Grading: Answer, Hint, Explanation, Correction */}
                     {isGraded && (

@@ -14,7 +14,7 @@ import {
   Star,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { gradeFillBlanks } from '../lib/grading';
+import { getFillSpec, gradeFillBlanks } from '../lib/grading';
 import type { Question, QuestionSection } from '../types/question';
 import { FillBlankInput } from './FillBlankInput';
 import { MathContent } from './MathContent';
@@ -110,15 +110,20 @@ export function QuestionCard({
     setSubmitted(false);
   };
 
+  const isFillMode =
+    currentSection.interactiveMode !== 'single' && currentSection.interactiveMode !== 'multi';
+
+  const currentFillSpec = useMemo(() => getFillSpec(currentSection), [currentSection]);
+
   const fillGradeResult = useMemo(() => {
-    if (!submitted || currentSection.interactiveMode !== 'fill') return null;
-    return gradeFillBlanks(fillValues, currentSection.fillBlanks ?? []);
-  }, [submitted, currentSection, fillValues]);
+    if (!submitted || !isFillMode) return null;
+    return gradeFillBlanks(fillValues, currentFillSpec.fillBlanks);
+  }, [submitted, isFillMode, fillValues, currentFillSpec]);
 
   const handleCheckFill = () => {
     if (fillValues.every((v) => !v.trim())) return;
     setSubmitted(true);
-    const res = gradeFillBlanks(fillValues, currentSection.fillBlanks ?? []);
+    const res = gradeFillBlanks(fillValues, currentFillSpec.fillBlanks);
     onAttempted?.(res.isAllCorrect);
   };
 
@@ -319,7 +324,7 @@ export function QuestionCard({
           )}
 
         {/* GSAT-style Fill-in-the-blank for non-choice questions */}
-        {currentSection.interactiveMode === 'fill' && (
+        {isFillMode && (
           <div className="space-y-3 pt-1">
             {currentSection.options && currentSection.options.length > 0 && (
               <div className="space-y-2.5">
@@ -339,17 +344,16 @@ export function QuestionCard({
               </div>
             )}
 
-            {currentSection.fillTemplate && currentSection.fillBlanks && (
-              <>
-                <FillBlankInput
-                  template={currentSection.fillTemplate}
-                  blanks={currentSection.fillBlanks}
-                  values={fillValues}
-                  onChange={setFillValues}
-                  disabled={submitted}
-                  graded={submitted}
-                  perBlankResults={fillGradeResult?.perBlank}
-                />
+            <>
+              <FillBlankInput
+                template={currentFillSpec.fillTemplate}
+                blanks={currentFillSpec.fillBlanks}
+                values={fillValues}
+                onChange={setFillValues}
+                disabled={submitted}
+                graded={submitted}
+                perBlankResults={fillGradeResult?.perBlank}
+              />
                 <div className="flex flex-wrap items-center gap-3 pt-1">
                   {!submitted ? (
                     <button
@@ -382,8 +386,7 @@ export function QuestionCard({
                     </>
                   )}
                 </div>
-              </>
-            )}
+            </>
           </div>
         )}
 

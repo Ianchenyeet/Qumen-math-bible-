@@ -1,3 +1,19 @@
+import type { QuestionSection } from '../types/question';
+
+export function getFillSpec(sec: QuestionSection): {
+  fillTemplate: string;
+  fillBlanks: string[];
+} {
+  if (sec.fillTemplate && sec.fillBlanks && sec.fillBlanks.length > 0) {
+    return { fillTemplate: sec.fillTemplate, fillBlanks: sec.fillBlanks };
+  }
+  const clean = String(sec.answer || '').replace(/^\$|\$$/g, '').trim();
+  return {
+    fillTemplate: '$\\boxed{\\text{①}}$',
+    fillBlanks: [clean || ''],
+  };
+}
+
 export function normalizeBlankValue(val: string): string {
   if (!val) return '';
   // Convert full-width ASCII variants to half-width
