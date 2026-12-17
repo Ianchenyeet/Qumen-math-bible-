@@ -90,8 +90,10 @@ function buildFillTemplate(rawAnswer) {
   const blanks = [];
   const makeBlank = (expected, inMath) => {
     blanks.push(expected.trim());
-    const tag = circledLabel(blanks.length);
-    return inMath ? `\\boxed{\\text{${tag}}}` : `$\\boxed{\\text{${tag}}}$`;
+    const idx = blanks.length;
+    return inMath
+      ? `\\htmlClass{gsat-blank}{\\text{${idx}}}`
+      : `$\\htmlClass{gsat-blank}{\\text{${idx}}}$`;
   };
 
   // Strip parenthetical alternative forms e.g. （或 ...） from the template
@@ -168,7 +170,7 @@ function buildFillTemplate(rawAnswer) {
 
   const processText = (txt) => {
     // Keep sub-question prefixes like "(1) " at start, newline, or after Chinese semicolon/comma
-    return txt.replace(/(^|\n|[；，]\s*)(\(\d+\))(\s*(?=\$|\S))|(\d+(?:\.\d+)?)/g, (full, pre, sub, sp, num) => {
+    return txt.replace(/(^|\n|[；，]\s*)(\(\d+\))(\s*)|(\d+(?:\.\d+)?)/g, (full, pre, sub, sp, num) => {
       if (sub) return full;
       return makeBlank(num, false);
     });

@@ -9,7 +9,7 @@ export function getFillSpec(sec: QuestionSection): {
   }
   const clean = String(sec.answer || '').replace(/^\$|\$$/g, '').trim();
   return {
-    fillTemplate: '$\\boxed{\\text{①}}$',
+    fillTemplate: '$\\htmlClass{gsat-blank}{\\text{1}}$',
     fillBlanks: [clean || ''],
   };
 }

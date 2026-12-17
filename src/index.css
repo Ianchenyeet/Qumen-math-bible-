@@ -134,6 +134,24 @@ html.low-data * {
   margin: 0.45rem 0;
 }
 
+.gsat-blank {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.35em;
+  height: 1.35em;
+  padding: 0 0.25em;
+  margin: 0 0.12em;
+  font-size: 0.85em;
+  font-weight: 700;
+  line-height: 1;
+  border-radius: 3px;
+  border: 1px solid var(--gold-ochre);
+  color: var(--gold-ochre);
+  background: color-mix(in srgb, var(--gold-ochre) 14%, transparent);
+  vertical-align: baseline;
+}
+
 .math-content {
   color: var(--text-ink);
 }

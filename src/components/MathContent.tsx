@@ -30,6 +30,7 @@ function renderLatexAndMarkdown(raw: string): string {
         displayMode: true,
         throwOnError: false,
         strict: false,
+        trust: (ctx) => ctx.command === '\\htmlClass',
       });
     } catch {
       rendered = `<code>${expr}</code>`;
@@ -47,6 +48,7 @@ function renderLatexAndMarkdown(raw: string): string {
         displayMode: false,
         throwOnError: false,
         strict: false,
+        trust: (ctx) => ctx.command === '\\htmlClass',
       });
     } catch {
       rendered = `<code>${expr}</code>`;
