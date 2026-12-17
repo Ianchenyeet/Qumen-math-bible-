@@ -1,0 +1,378 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import yaml from 'js-yaml';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const ROOT_DIR = path.resolve(__dirname, '..');
+const CONTENT_DIR = path.join(ROOT_DIR, 'content');
+const OUTPUT_DIR = path.join(ROOT_DIR, 'public', 'data');
+
+const VOLUME_DIRS = [
+  { volume: 1, dir: path.join(CONTENT_DIR, 'vol1') },
+  { volume: 2, dir: path.join(CONTENT_DIR, 'vol2') },
+  { volume: 3, dir: path.join(CONTENT_DIR, 'vol3') },
+];
+
+/**
+ * Natural comparator for sourceNumber such as 1, "122a", "122b", 123.
+ */
+function parseSourceNumber(sn) {
+  const str = String(sn ?? '').trim();
+  const match = str.match(/^(\d+)([a-zA-Z]*)$/);
+  if (!match) {
+    return { num: Number.MAX_SAFE_INTEGER, suffix: str };
+  }
+  return { num: Number.parseInt(match[1], 10), suffix: match[2].toLowerCase() };
+}
+
+function compareSourceNumbers(a, b) {
+  const pa = parseSourceNumber(a);
+  const pb = parseSourceNumber(b);
+  if (pa.num !== pb.num) return pa.num - pb.num;
+  return pa.suffix.localeCompare(pb.suffix, 'en');
+}
+
+function countSvgs(text) {
+  if (!text) return 0;
+  const matches = text.match(/<svg[\s>]/g);
+  return matches ? matches.length : 0;
+}
+
+/**
+ * Parse ### 選項 block into structured options, supporting multi-line content (e.g., Markdown tables).
+ */
+function parseOptions(optionsText) {
+  if (!optionsText) return [];
+  const lines = optionsText.split('\n');
+  const options = [];
+  let current = null;
+
+  for (const rawLine of lines) {
+    const line = rawLine.trimEnd();
+    const optStart = line.match(/^-\s*\(([A-Za-z0-9]+)\)\s*(.*)$/);
+    if (optStart) {
+      if (current) {
+        current.content = current.content.trim();
+        options.push(current);
+      }
+      current = {
+        label: optStart[1],
+        content: optStart[2] || '',
+      };
+    } else if (current) {
+      if (line.trim() === '' && current.content === '') {
+        continue;
+      }
+      current.content = current.content ? `${current.content}\n${line}` : line;
+    }
+  }
+
+  if (current) {
+    current.content = current.content.trim();
+    options.push(current);
+  }
+
+  return options;
+}
+
+/**
+ * Parse a single section (原題 / 變體 A / 變體 B) into stem, options, answer, explanation, and interactiveMode.
+ */
+function parseSection(sectionBody, questionType) {
+  const headingRegex = /^###\s+(選項|答案|解析)\s*$/gm;
+  const markers = [];
+  let match;
+  while ((match = headingRegex.exec(sectionBody)) !== null) {
+    markers.push({
+      name: match[1],
+      index: match.index,
+      contentStart: match.index + match[0].length,
+    });
+  }
+
+  const stemEnd = markers.length > 0 ? markers[0].index : sectionBody.length;
+  const stem = sectionBody.slice(0, stemEnd).trim();
+
+  let rawOptions = '';
+  let answer = '';
+  let explanation = '';
+
+  for (let i = 0; i < markers.length; i++) {
+    const cur = markers[i];
+    const nextStart = i + 1 < markers.length ? markers[i + 1].index : sectionBody.length;
+    const chunk = sectionBody.slice(cur.contentStart, nextStart).trim();
+    if (cur.name === '選項') rawOptions = chunk;
+    else if (cur.name === '答案') answer = chunk;
+    else if (cur.name === '解析') explanation = chunk;
+  }
+
+  const options = parseOptions(rawOptions);
+
+  let interactiveMode = 'reveal';
+  let correctOptions = [];
+
+  if (options.length > 0 && /^(\([A-Za-z0-9]+\)[\s、,，]*)+$/.test(answer)) {
+    const labelMatches = answer.match(/\(([A-Za-z0-9]+)\)/g) || [];
+    correctOptions = labelMatches.map((m) => m.slice(1, -1));
+    if (correctOptions.length > 0) {
+      interactiveMode = questionType === '多選' ? 'multi' : 'single';
+    }
+  }
+
+  const result = {
+    stem,
+    answer,
+    explanation,
+    interactiveMode,
+  };
+
+  if (options.length > 0) {
+    result.options = options;
+  }
+  if (correctOptions.length > 0) {
+    result.correctOptions = correctOptions;
+  }
+
+  return result;
+}
+
+/**
+ * Strip LaTeX / SVG / Markdown syntax for concise searchText indexing.
+ */
+function toSearchSnippet(text, maxLen = 280) {
+  if (!text) return '';
+  return text
+    .replace(/<svg[\s\S]*?<\/svg>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, maxLen);
+}
+
+function main() {
+  const questions = [];
+  const errors = [];
+  let svgCount = 0;
+  let variantCount = 0;
+
+  for (const { volume, dir } of VOLUME_DIRS) {
+    if (!fs.existsSync(dir)) {
+      errors.push(`Missing directory: ${dir}`);
+      continue;
+    }
+    const files = fs
+      .readdirSync(dir)
+      .filter((f) => f.endsWith('.md'))
+      .sort((a, b) => a.localeCompare(b, 'en'));
+
+    for (const file of files) {
+      const filePath = path.join(dir, file);
+      const raw = fs.readFileSync(filePath, 'utf8').replace(/\r\n/g, '\n');
+      const blocks = raw
+        .split(/\n===\n|^===\n|\n===$/m)
+        .map((b) => b.trim())
+        .filter(Boolean);
+
+      for (let idx = 0; idx < blocks.length; idx++) {
+        const block = blocks[idx];
+        if (!block.startsWith('---')) {
+          errors.push(`${file} block #${idx + 1}: missing leading YAML frontmatter`);
+          continue;
+        }
+
+        const fmEnd = block.indexOf('\n---', 3);
+        if (fmEnd === -1) {
+          errors.push(`${file} block #${idx + 1}: unclosed YAML frontmatter`);
+          continue;
+        }
+
+        const fmRaw = block.slice(4, fmEnd);
+        const body = block.slice(fmEnd + 4).trim();
+
+        let meta;
+        try {
+          meta = yaml.load(fmRaw);
+        } catch (err) {
+          errors.push(`${file} block #${idx + 1}: YAML parse error: ${err.message}`);
+          continue;
+        }
+
+        if (!meta || !meta.id) {
+          errors.push(`${file} block #${idx + 1}: missing id in YAML`);
+          continue;
+        }
+
+        const sectionParts = body.split(/^##\s+/m).filter((s) => s.trim().length > 0);
+        let original = null;
+        const variants = [];
+
+        for (const sec of sectionParts) {
+          const nlIdx = sec.indexOf('\n');
+          const headerLine = (nlIdx === -1 ? sec : sec.slice(0, nlIdx)).trim();
+          const secBody = (nlIdx === -1 ? '' : sec.slice(nlIdx + 1)).trim();
+
+          if (headerLine === '原題') {
+            original = parseSection(secBody, meta.questionType);
+          } else {
+            const varMatch = headerLine.match(/^變體\s+([AB])\s*\|\s*(.+)$/);
+            if (varMatch) {
+              const parsed = parseSection(secBody, meta.questionType);
+              variants.push({
+                key: varMatch[1],
+                title: varMatch[2].trim(),
+                ...parsed,
+              });
+              variantCount++;
+            } else {
+              errors.push(`${meta.id} (${file}): unexpected section header "## ${headerLine}"`);
+            }
+          }
+        }
+
+        if (!original) {
+          errors.push(`${meta.id} (${file}): missing "## 原題" section`);
+          continue;
+        }
+
+        const blockSvgCount = countSvgs(body);
+        svgCount += blockSvgCount;
+
+        const qObj = {
+          id: String(meta.id),
+          sourceNumber: meta.sourceNumber,
+          volume: Number(meta.volume ?? volume),
+          chapter: String(meta.chapter ?? ''),
+          questionType: String(meta.questionType ?? ''),
+          category: String(meta.category ?? ''),
+          topics: Array.isArray(meta.topics) ? meta.topics.map(String) : [],
+          keywords: Array.isArray(meta.keywords) ? meta.keywords.map(String) : [],
+          difficulty: Number(meta.difficulty ?? 3),
+          needsReview: Boolean(meta.needsReview),
+          teacherTip: String(meta.teacherTip ?? ''),
+          hasSvg: blockSvgCount > 0,
+          original,
+          variants,
+        };
+
+        questions.push(qObj);
+      }
+    }
+  }
+
+  // Sort naturally by volume, then sourceNumber
+  questions.sort((a, b) => {
+    if (a.volume !== b.volume) return a.volume - b.volume;
+    return compareSourceNumbers(a.sourceNumber, b.sourceNumber);
+  });
+
+  // Check unique IDs
+  const idSet = new Set(questions.map((q) => q.id));
+  if (idSet.size !== questions.length) {
+    errors.push(`Duplicate question IDs detected: ${questions.length} total vs ${idSet.size} unique`);
+  }
+
+  // Build dynamic metadata
+  const volumes = [...new Set(questions.map((q) => q.volume))].sort((a, b) => a - b);
+  const chaptersSet = new Set();
+  const chaptersByVolume = {};
+  const questionTypesSet = new Set();
+
+  for (const v of volumes) {
+    chaptersByVolume[String(v)] = [];
+  }
+
+  for (const q of questions) {
+    chaptersSet.add(q.chapter);
+    questionTypesSet.add(q.questionType);
+    const vKey = String(q.volume);
+    if (!chaptersByVolume[vKey].includes(q.chapter)) {
+      chaptersByVolume[vKey].push(q.chapter);
+    }
+  }
+
+  const chapters = [...chaptersSet];
+  const questionTypes = [...questionTypesSet];
+
+  const indexItems = questions.map((q) => ({
+    id: q.id,
+    sourceNumber: q.sourceNumber,
+    volume: q.volume,
+    chapter: q.chapter,
+    questionType: q.questionType,
+    category: q.category,
+    topics: q.topics,
+    keywords: q.keywords,
+    difficulty: q.difficulty,
+    needsReview: q.needsReview,
+    hasSvg: q.hasSvg,
+    variantTitles: q.variants.map((v) => v.title),
+    searchText: [
+      toSearchSnippet(q.original.stem, 240),
+      ...q.variants.map((v) => v.title),
+    ].join(' '),
+  }));
+
+  fs.mkdirSync(OUTPUT_DIR, { recursive: true });
+
+  const indexPayload = {
+    generatedAt: new Date().toISOString(),
+    stats: {
+      originalCount: questions.length,
+      variantCount,
+      totalCount: questions.length + variantCount,
+      svgCount,
+      errorCount: errors.length,
+    },
+    volumes,
+    chapters,
+    chaptersByVolume,
+    questionTypes,
+    items: indexItems,
+  };
+
+  fs.writeFileSync(path.join(OUTPUT_DIR, 'index.json'), JSON.stringify(indexPayload), 'utf8');
+
+  for (const v of volumes) {
+    const volQuestions = questions.filter((q) => q.volume === v);
+    fs.writeFileSync(
+      path.join(OUTPUT_DIR, `vol${v}.json`),
+      JSON.stringify({ volume: v, questions: volQuestions }),
+      'utf8'
+    );
+  }
+
+  console.log('=== 《瞿門秘笈》題庫編譯驗證統計 ===');
+  console.log(`原題數量 (Original) : ${questions.length}`);
+  console.log(`變體數量 (Variants) : ${variantCount}`);
+  console.log(`總題量   (Total)    : ${questions.length + variantCount}`);
+  console.log(`內嵌 SVG (SVGs)     : ${svgCount}`);
+  console.log(`解析失敗 (Errors)   : ${errors.length}`);
+  console.log(`不重複 ID (Unique)  : ${idSet.size}`);
+  console.log(`動態章節數 (Chaps)  : ${chapters.length}`);
+
+  if (errors.length > 0) {
+    console.error('\n解析錯誤清單：');
+    for (const e of errors) console.error(' -', e);
+    process.exit(1);
+  }
+
+  // Strict assertions required by spec
+  const assertions = [
+    ['原題 = 797', questions.length === 797],
+    ['變體 = 1594', variantCount === 1594],
+    ['SVG = 206', svgCount === 206],
+    ['解析失敗 = 0', errors.length === 0],
+    ['不重複 ID = 797', idSet.size === 797],
+  ];
+
+  const failed = assertions.filter(([, ok]) => !ok);
+  if (failed.length > 0) {
+    console.error('\n斷言檢查失敗：', failed.map(([name]) => name).join(', '));
+    process.exit(1);
+  }
+
+  console.log('所有斷言驗證通過 (ALL ASSERTIONS PASSED)!');
+}
+
+main();

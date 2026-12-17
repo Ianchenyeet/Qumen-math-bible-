@@ -1,0 +1,138 @@
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { fetchIndex } from '../lib/dataLoader';
+import { applyTheme, getSavedTheme, loadProgress, saveProgress } from '../lib/storage';
+import type { IndexData, QuestionStatus, Theme, UserProgressMap } from '../types/question';
+
+interface AppContextValue {
+  theme: Theme;
+  toggleTheme: () => void;
+  indexData: IndexData | null;
+  indexLoading: boolean;
+  indexError: string | null;
+  progress: UserProgressMap;
+  toggleQuestionFlag: (id: string, flag: 'mastered' | 'wrong' | 'bookmarked') => void;
+  replaceProgress: (next: UserProgressMap) => void;
+  mergeProgress: (incoming: UserProgressMap) => void;
+  clearProgress: () => void;
+}
+
+const AppContext = createContext<AppContextValue | null>(null);
+
+export function AppProvider({ children }: { children: ReactNode }) {
+  const [theme, setTheme] = useState<Theme>(() => getSavedTheme());
+  const [indexData, setIndexData] = useState<IndexData | null>(null);
+  const [indexLoading, setIndexLoading] = useState<boolean>(true);
+  const [indexError, setIndexError] = useState<string | null>(null);
+  const [progress, setProgress] = useState<UserProgressMap>(() => loadProgress());
+
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setIndexLoading(true);
+    fetchIndex()
+      .then((data) => {
+        if (!cancelled) {
+          setIndexData(data);
+          setIndexError(null);
+        }
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setIndexError(err instanceof Error ? err.message : '題庫索引載入失敗');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setIndexLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  }, []);
+
+  const toggleQuestionFlag = useCallback(
+    (id: string, flag: 'mastered' | 'wrong' | 'bookmarked') => {
+      setProgress((prev) => {
+        const cur: QuestionStatus = { ...(prev[id] ?? {}) };
+        const nextVal = !cur[flag];
+        if (nextVal) {
+          cur[flag] = true;
+          // Mutually exclusive convenience: marking mastered clears wrong
+          if (flag === 'mastered') delete cur.wrong;
+          if (flag === 'wrong') delete cur.mastered;
+        } else {
+          delete cur[flag];
+        }
+        cur.updatedAt = Date.now();
+
+        const nextMap = { ...prev };
+        if (!cur.mastered && !cur.wrong && !cur.bookmarked) {
+          delete nextMap[id];
+        } else {
+          nextMap[id] = cur;
+        }
+        saveProgress(nextMap);
+        return nextMap;
+      });
+    },
+    []
+  );
+
+  const replaceProgress = useCallback((next: UserProgressMap) => {
+    saveProgress(next);
+    setProgress(next);
+  }, []);
+
+  const mergeProgress = useCallback((incoming: UserProgressMap) => {
+    setProgress((prev) => {
+      const merged: UserProgressMap = { ...prev };
+      for (const [id, status] of Object.entries(incoming)) {
+        const cur = merged[id] ?? {};
+        merged[id] = {
+          mastered: status.mastered || cur.mastered || undefined,
+          wrong: status.wrong || cur.wrong || undefined,
+          bookmarked: status.bookmarked || cur.bookmarked || undefined,
+          updatedAt: Math.max(status.updatedAt ?? 0, cur.updatedAt ?? 0) || Date.now(),
+        };
+      }
+      saveProgress(merged);
+      return merged;
+    });
+  }, []);
+
+  const clearProgress = useCallback(() => {
+    saveProgress({});
+    setProgress({});
+  }, []);
+
+  return (
+    <AppContext.Provider
+      value={{
+        theme,
+        toggleTheme,
+        indexData,
+        indexLoading,
+        indexError,
+        progress,
+        toggleQuestionFlag,
+        replaceProgress,
+        mergeProgress,
+        clearProgress,
+      }}
+    >
+      {children}
+    </AppContext.Provider>
+  );
+}
+
+export function useApp(): AppContextValue {
+  const ctx = useContext(AppContext);
+  if (!ctx) throw new Error('useApp must be used within AppProvider');
+  return ctx;
+}

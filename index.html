@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-Hant" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>瞿門秘笈｜高中數學互動刷題題庫</title>
+    <meta
+      name="description"
+      content="《瞿門秘笈》高中數學公開互動刷題題庫，收錄第一至三冊共 797 題原題與 1,594 題變體（總計 2,391 題），支援 LaTeX 公式渲染、互動判題、錯題本與模擬練習。"
+    />
+    <meta property="og:title" content="瞿門秘笈｜高中數學互動刷題題庫" />
+    <meta
+      property="og:description"
+      content="收錄瞿基德老師《瞿門秘笈》第一至三冊共 2,391 題高中數學原題與變體，免費公開互動刷題。"
+    />
+    <meta property="og:type" content="website" />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('qumen_theme');
+          var theme = saved === 'light' || saved === 'dark' ? saved : 'dark';
+          if (theme === 'dark') {
+            document.documentElement.classList.add('dark');
+          } else {
+            document.documentElement.classList.remove('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
