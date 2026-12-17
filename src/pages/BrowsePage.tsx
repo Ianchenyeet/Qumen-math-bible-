@@ -83,7 +83,11 @@ export function BrowsePage() {
     return indexData.items.filter((item) => {
       if (volumeFilter !== 'all' && String(item.volume) !== volumeFilter) return false;
       if (chapterFilter !== 'all' && item.chapter !== chapterFilter) return false;
-      if (typeFilter !== 'all' && item.questionType !== typeFilter) return false;
+      if (typeFilter === 'choice') {
+        if (item.questionType !== '單選' && item.questionType !== '多選') return false;
+      } else if (typeFilter !== 'all' && item.questionType !== typeFilter) {
+        return false;
+      }
       if (difficultyFilter !== 'all' && String(item.difficulty) !== difficultyFilter) return false;
 
       const st = progress[item.id];
@@ -267,7 +271,9 @@ export function BrowsePage() {
               }}
               className="inline-flex items-center gap-1 px-2 py-1 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-card)] hover:border-[var(--seal-red)] cursor-pointer"
             >
-              <span>題型：{typeFilter}</span>
+              <span>
+                題型：{typeFilter === 'choice' ? '選擇題（單選＋多選）' : typeFilter}
+              </span>
               <X className="w-3 h-3 text-[var(--text-muted)]" />
             </button>
           )}
@@ -363,6 +369,7 @@ export function BrowsePage() {
                 className="w-full px-3 py-2 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-subtle)]/60 text-sm text-[var(--text-ink)]"
               >
                 <option value="all">全部題型</option>
+                <option value="choice">選擇題（單選＋多選）</option>
                 {indexData.questionTypes.map((qt) => (
                   <option key={qt} value={qt}>
                     {qt}

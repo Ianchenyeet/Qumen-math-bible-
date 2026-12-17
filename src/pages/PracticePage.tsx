@@ -32,6 +32,13 @@ import type {
 } from '../types/question';
 
 type ReviewFilter = 'all' | 'wrong' | 'corrected';
+type TypeGroup = 'choice' | 'fill' | 'calc';
+
+const TYPE_GROUP_OPTIONS: Array<{ key: TypeGroup; label: string }> = [
+  { key: 'choice', label: '選擇題（單選／多選）' },
+  { key: 'fill', label: '填充題' },
+  { key: 'calc', label: '計算／證明題' },
+];
 
 function resolveSection(q: Question, version: ExamItemVersion): QuestionSection {
   if (version === 'A') return q.variants.find((v) => v.key === 'A') ?? q.original;
@@ -74,6 +81,11 @@ export function PracticePage() {
     return ch ? [ch] : [];
   });
   const [customCountInput, setCustomCountInput] = useState<string>('10');
+  const [selectedTypeGroups, setSelectedTypeGroups] = useState<TypeGroup[]>([
+    'choice',
+    'fill',
+    'calc',
+  ]);
   const [statusPool, setStatusPool] = useState<StatusFilter>('all');
   const [includeVariants, setIncludeVariants] = useState<boolean>(true);
   const [examTitleInput, setExamTitleInput] = useState<string>('');
@@ -155,6 +167,13 @@ export function PracticePage() {
       if (!selectedVolumes.includes(item.volume)) return false;
       if (selectedChapters.length > 0 && !selectedChapters.includes(item.chapter)) return false;
 
+      const isChoice = item.questionType === '單選' || item.questionType === '多選';
+      const isCalc = item.questionType === '計算';
+      const isFill = !isChoice && !isCalc;
+      if (isChoice && !selectedTypeGroups.includes('choice')) return false;
+      if (isFill && !selectedTypeGroups.includes('fill')) return false;
+      if (isCalc && !selectedTypeGroups.includes('calc')) return false;
+
       const st = progress[item.id];
       if (statusPool === 'unseen' && st && (st.mastered || st.wrong || st.bookmarked)) return false;
       if (statusPool === 'mastered' && !st?.mastered) return false;
@@ -163,7 +182,7 @@ export function PracticePage() {
 
       return true;
     });
-  }, [indexData, selectedVolumes, selectedChapters, statusPool, progress]);
+  }, [indexData, selectedVolumes, selectedChapters, selectedTypeGroups, statusPool, progress]);
 
   // Exact unique candidate slots: each original + variant A + variant B counts as 1 distinct item
   const candidatePool = useMemo(() => {
@@ -221,6 +240,12 @@ export function PracticePage() {
   const toggleChapter = (ch: string) => {
     setSelectedChapters((prev) =>
       prev.includes(ch) ? prev.filter((x) => x !== ch) : [...prev, ch]
+    );
+  };
+
+  const toggleTypeGroup = (tg: TypeGroup) => {
+    setSelectedTypeGroups((prev) =>
+      prev.includes(tg) ? prev.filter((x) => x !== tg) : [...prev, tg]
     );
   };
 
@@ -1070,11 +1095,37 @@ export function PracticePage() {
             </div>
           </div>
 
+          {/* Question Type Categorization */}
+          <div className="space-y-2">
+            <label className="block text-sm font-serif-tc font-semibold">
+              三、題型分類（可複選）
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {TYPE_GROUP_OPTIONS.map(({ key, label }) => {
+                const active = selectedTypeGroups.includes(key);
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => toggleTypeGroup(key)}
+                    className={`px-3.5 py-1.5 rounded-sm text-xs sm:text-sm font-serif-tc border transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[var(--mineral-blue)] text-[#faf7f0] border-[var(--mineral-blue)]'
+                        : 'border-[var(--border-ink)] text-[var(--text-muted)] hover:text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           {/* Custom Count & Pool */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-serif-tc font-semibold mb-2">
-                三、自訂出題數量（上限 {maxPoolSize} 題）
+                四、自訂出題數量（上限 {maxPoolSize} 題）
               </label>
               <div className="flex flex-wrap items-center gap-2">
                 <input
@@ -1110,7 +1161,7 @@ export function PracticePage() {
 
             <div>
               <label className="block text-sm font-serif-tc font-semibold mb-2">
-                四、題庫範圍
+                五、題庫範圍
               </label>
               <select
                 value={statusPool}
