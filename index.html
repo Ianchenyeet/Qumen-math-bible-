@@ -3,23 +3,34 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>瞿門秘笈｜高中數學互動刷題題庫</title>
+    <title>瞿門秘笈｜高中數學互動刷題與數 A 重點整理</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='8' fill='%239e2a2b'/%3E%3Crect x='5' y='5' width='54' height='54' rx='5' fill='none' stroke='%23faf7f0' stroke-opacity='0.35' stroke-width='2'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='%23faf7f0' font-family='serif' font-weight='bold' font-size='34'%3E瞿%3C/text%3E%3C/svg%3E"
+    />
     <meta
       name="description"
       content="《瞿門秘笈》高中數學公開互動刷題與重點整理網站，收錄第一至三冊共 797 題原題、1,594 題變體（總計 2,391 題）與 64 條數 A 核心重點整理，支援 LaTeX 公式渲染、互動判題與模擬練習。"
     />
+    <meta property="og:url" content="https://qumen-math-bible.pages.dev/" />
+    <meta property="og:site_name" content="瞿門秘笈" />
     <meta property="og:title" content="瞿門秘笈｜高中數學互動刷題與數 A 重點整理" />
     <meta
       property="og:description"
       content="收錄瞿基德老師《瞿門秘笈》第一至三冊共 2,391 題高中數學原題與變體，以及 64 條數 A 核心重點整理，免費公開互動刷題。"
     />
     <meta property="og:type" content="website" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&family=Noto+Serif+TC:wght@400;500;600;700&display=swap"
-      rel="stylesheet"
+    <meta property="og:image" content="https://qumen-math-bible.pages.dev/og-cover.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:alt" content="瞿基德老師《瞿門秘笈》高中數學互動題庫" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="瞿門秘笈｜高中數學互動刷題與數 A 重點整理" />
+    <meta
+      name="twitter:description"
+      content="收錄瞿基德老師《瞿門秘笈》第一至三冊共 2,391 題高中數學原題與變體，以及 64 條數 A 核心重點整理，免費公開互動刷題。"
     />
+    <meta name="twitter:image" content="https://qumen-math-bible.pages.dev/og-cover.jpg" />
     <script>
       (function () {
         try {
@@ -29,6 +40,31 @@
             document.documentElement.classList.add('dark');
           } else {
             document.documentElement.classList.remove('dark');
+          }
+
+          var savedLowData = localStorage.getItem('qumen_low_data');
+          var lowData = false;
+          if (savedLowData === 'true' || savedLowData === 'false') {
+            lowData = savedLowData === 'true';
+          } else {
+            var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+            if (conn && (conn.saveData || conn.effectiveType === 'slow-2g' || conn.effectiveType === '2g')) {
+              lowData = true;
+            }
+          }
+
+          if (lowData) {
+            document.documentElement.classList.add('low-data');
+          } else {
+            var link = document.createElement('link');
+            link.id = 'qumen-google-fonts';
+            link.rel = 'stylesheet';
+            link.href = 'https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&family=Noto+Serif+TC:wght@400;500;600;700&display=swap';
+            link.media = 'print';
+            link.onload = function () {
+              this.media = 'all';
+            };
+            document.head.appendChild(link);
           }
         } catch (e) {}
       })();

@@ -13,6 +13,7 @@ import {
   Shuffle,
 } from 'lucide-react';
 import { HeroInkBanner } from '../components/InkLandscape';
+import { NetworkErrorCard, PageSkeleton } from '../components/LoadingSkeleton';
 import { MathContent } from '../components/MathContent';
 import { SealStamp } from '../components/SealStamp';
 import { useApp } from '../context/AppContext';
@@ -20,7 +21,7 @@ import { fetchNotes } from '../lib/dataLoader';
 import type { NoteItem, NotesData } from '../types/question';
 
 export function NotesPage() {
-  const { indexData, notesProgress, toggleNoteFlag } = useApp();
+  const { indexData, notesProgress, toggleNoteFlag, lowDataMode } = useApp();
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
 
@@ -176,19 +177,11 @@ export function NotesPage() {
   };
 
   if (loading) {
-    return (
-      <div className="py-16 text-center font-serif-tc text-[var(--text-muted)]">
-        展卷載入重點整理中⋯⋯
-      </div>
-    );
+    return <PageSkeleton cards={4} />;
   }
 
   if (error || !notesData) {
-    return (
-      <div className="py-16 text-center text-[var(--seal-red)]">
-        {error ?? '無法載入重點整理資料'}
-      </div>
-    );
+    return <NetworkErrorCard message={error ?? '無法載入重點整理資料'} />;
   }
 
   const readCount = Object.values(notesProgress).filter((s) => s.read).length;
@@ -196,8 +189,8 @@ export function NotesPage() {
   return (
     <div className="space-y-6">
       {/* Hero Banner */}
-      <section className="relative overflow-hidden classical-frame rounded-md px-6 py-6 sm:px-8 sm:py-8">
-        <HeroInkBanner />
+      <section className="relative overflow-hidden classical-frame classical-corner-frame rounded-md px-6 py-6 sm:px-8 sm:py-8">
+        {!lowDataMode && <HeroInkBanner />}
         <div className="relative z-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div className="space-y-2 max-w-2xl">
             <div className="flex items-center gap-2.5">

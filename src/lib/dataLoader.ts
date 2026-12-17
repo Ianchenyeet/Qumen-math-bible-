@@ -4,24 +4,49 @@ let indexCache: IndexData | null = null;
 let notesCache: NotesData | null = null;
 const volumeCache = new Map<number, Map<string, Question>>();
 
+const RETRY_DELAYS_MS = [600, 1500];
+
+async function fetchJsonWithRetry<T>(
+  url: string,
+  retries = 2,
+  timeoutMs = 15000
+): Promise<T> {
+  let lastErr: unknown;
+
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+
+    try {
+      const res = await fetch(url, { signal: controller.signal });
+      window.clearTimeout(timer);
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      return (await res.json()) as T;
+    } catch (err) {
+      window.clearTimeout(timer);
+      lastErr = err;
+      if (attempt < retries) {
+        const delay = RETRY_DELAYS_MS[attempt] ?? 1500;
+        await new Promise((r) => setTimeout(r, delay));
+      }
+    }
+  }
+
+  throw lastErr instanceof Error ? lastErr : new Error('網路請求失敗，請稍後重試');
+}
+
 export async function fetchIndex(): Promise<IndexData> {
   if (indexCache) return indexCache;
-  const res = await fetch('/data/index.json');
-  if (!res.ok) {
-    throw new Error(`無法載入題庫索引 (${res.status})`);
-  }
-  const data: IndexData = await res.json();
+  const data = await fetchJsonWithRetry<IndexData>('/data/index.json');
   indexCache = data;
   return data;
 }
 
 export async function fetchNotes(): Promise<NotesData> {
   if (notesCache) return notesCache;
-  const res = await fetch('/data/notes.json');
-  if (!res.ok) {
-    throw new Error(`無法載入重點整理 (${res.status})`);
-  }
-  const data: NotesData = await res.json();
+  const data = await fetchJsonWithRetry<NotesData>('/data/notes.json');
   notesCache = data;
   return data;
 }
@@ -30,11 +55,7 @@ export async function fetchVolumeMap(volume: number): Promise<Map<string, Questi
   const cached = volumeCache.get(volume);
   if (cached) return cached;
 
-  const res = await fetch(`/data/vol${volume}.json`);
-  if (!res.ok) {
-    throw new Error(`無法載入第 ${volume} 冊題庫 (${res.status})`);
-  }
-  const data: VolumeData = await res.json();
+  const data = await fetchJsonWithRetry<VolumeData>(`/data/vol${volume}.json`);
   const map = new Map<string, Question>();
   for (const q of data.questions) {
     map.set(q.id, q);

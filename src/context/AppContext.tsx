@@ -1,7 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { fetchIndex } from '../lib/dataLoader';
 import {
+  applyLowDataMode,
   applyTheme,
+  getSavedLowDataMode,
   getSavedTheme,
   loadNotesProgress,
   loadProgress,
@@ -20,9 +22,12 @@ import type {
 interface AppContextValue {
   theme: Theme;
   toggleTheme: () => void;
+  lowDataMode: boolean;
+  toggleLowDataMode: () => void;
   indexData: IndexData | null;
   indexLoading: boolean;
   indexError: string | null;
+  reloadIndex: () => void;
   progress: UserProgressMap;
   notesProgress: NotesProgressMap;
   toggleQuestionFlag: (id: string, flag: 'mastered' | 'wrong' | 'bookmarked') => void;
@@ -36,15 +41,21 @@ const AppContext = createContext<AppContextValue | null>(null);
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<Theme>(() => getSavedTheme());
+  const [lowDataMode, setLowDataMode] = useState<boolean>(() => getSavedLowDataMode());
   const [indexData, setIndexData] = useState<IndexData | null>(null);
   const [indexLoading, setIndexLoading] = useState<boolean>(true);
   const [indexError, setIndexError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
   const [progress, setProgress] = useState<UserProgressMap>(() => loadProgress());
   const [notesProgress, setNotesProgress] = useState<NotesProgressMap>(() => loadNotesProgress());
 
   useEffect(() => {
     applyTheme(theme);
   }, [theme]);
+
+  useEffect(() => {
+    applyLowDataMode(lowDataMode);
+  }, [lowDataMode]);
 
   useEffect(() => {
     let cancelled = false;
@@ -67,10 +78,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
+  }, [reloadTick]);
+
+  const reloadIndex = useCallback(() => {
+    setReloadTick((t) => t + 1);
   }, []);
 
   const toggleTheme = useCallback(() => {
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  }, []);
+
+  const toggleLowDataMode = useCallback(() => {
+    setLowDataMode((prev) => !prev);
   }, []);
 
   const toggleQuestionFlag = useCallback(
@@ -178,9 +197,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       value={{
         theme,
         toggleTheme,
+        lowDataMode,
+        toggleLowDataMode,
         indexData,
         indexLoading,
         indexError,
+        reloadIndex,
         progress,
         notesProgress,
         toggleQuestionFlag,

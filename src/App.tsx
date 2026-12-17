@@ -1,25 +1,38 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout';
+import { PageSkeleton } from './components/LoadingSkeleton';
 import { AppProvider } from './context/AppContext';
 import { BrowsePage } from './pages/BrowsePage';
-import { NotesPage } from './pages/NotesPage';
-import { PracticePage } from './pages/PracticePage';
-import { QuestionPage } from './pages/QuestionPage';
-import { StatsPage } from './pages/StatsPage';
+
+const NotesPage = lazy(() =>
+  import('./pages/NotesPage').then((m) => ({ default: m.NotesPage }))
+);
+const QuestionPage = lazy(() =>
+  import('./pages/QuestionPage').then((m) => ({ default: m.QuestionPage }))
+);
+const PracticePage = lazy(() =>
+  import('./pages/PracticePage').then((m) => ({ default: m.PracticePage }))
+);
+const StatsPage = lazy(() =>
+  import('./pages/StatsPage').then((m) => ({ default: m.StatsPage }))
+);
 
 export function App() {
   return (
     <AppProvider>
       <BrowserRouter>
         <Layout>
-          <Routes>
-            <Route path="/" element={<BrowsePage />} />
-            <Route path="/notes" element={<NotesPage />} />
-            <Route path="/q/:id" element={<QuestionPage />} />
-            <Route path="/practice" element={<PracticePage />} />
-            <Route path="/stats" element={<StatsPage />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+          <Suspense fallback={<PageSkeleton />}>
+            <Routes>
+              <Route path="/" element={<BrowsePage />} />
+              <Route path="/notes" element={<NotesPage />} />
+              <Route path="/q/:id" element={<QuestionPage />} />
+              <Route path="/practice" element={<PracticePage />} />
+              <Route path="/stats" element={<StatsPage />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </Suspense>
         </Layout>
       </BrowserRouter>
     </AppProvider>

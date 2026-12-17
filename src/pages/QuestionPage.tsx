@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react';
+import { NetworkErrorCard, PageSkeleton } from '../components/LoadingSkeleton';
 import { QuestionCard } from '../components/QuestionCard';
 import { useApp } from '../context/AppContext';
 import { fetchQuestionById } from '../lib/dataLoader';
@@ -95,17 +96,9 @@ export function QuestionPage() {
         </div>
       </div>
 
-      {loading && (
-        <div className="py-16 text-center font-serif-tc text-[var(--text-muted)]">
-          展卷載入題目內容中⋯⋯
-        </div>
-      )}
+      {loading && <PageSkeleton cards={1} />}
 
-      {!loading && error && (
-        <div className="classical-frame rounded-md p-10 text-center text-[var(--seal-red)]">
-          {error}
-        </div>
-      )}
+      {!loading && error && <NetworkErrorCard message={error} />}
 
       {!loading && !error && question && <QuestionCard question={question} />}
     </div>

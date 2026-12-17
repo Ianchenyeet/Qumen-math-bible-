@@ -9,6 +9,55 @@ import type {
 const THEME_KEY = 'qumen_theme';
 const PROGRESS_KEY = 'qumen_progress_v1';
 const NOTES_PROGRESS_KEY = 'qumen_notes_progress_v1';
+const LOW_DATA_KEY = 'qumen_low_data';
+
+export function getSavedLowDataMode(): boolean {
+  try {
+    const raw = localStorage.getItem(LOW_DATA_KEY);
+    if (raw === 'true') return true;
+    if (raw === 'false') return false;
+    const nav = navigator as Navigator & {
+      connection?: { saveData?: boolean; effectiveType?: string };
+    };
+    if (
+      nav.connection &&
+      (nav.connection.saveData ||
+        nav.connection.effectiveType === 'slow-2g' ||
+        nav.connection.effectiveType === '2g')
+    ) {
+      return true;
+    }
+  } catch {
+    // ignore
+  }
+  return false;
+}
+
+export function applyLowDataMode(enabled: boolean): void {
+  try {
+    localStorage.setItem(LOW_DATA_KEY, String(enabled));
+  } catch {
+    // ignore
+  }
+  const root = document.documentElement;
+  if (enabled) {
+    root.classList.add('low-data');
+  } else {
+    root.classList.remove('low-data');
+    if (!document.getElementById('qumen-google-fonts')) {
+      const link = document.createElement('link');
+      link.id = 'qumen-google-fonts';
+      link.rel = 'stylesheet';
+      link.href =
+        'https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&family=Noto+Serif+TC:wght@400;500;600;700&display=swap';
+      link.media = 'print';
+      link.onload = () => {
+        link.media = 'all';
+      };
+      document.head.appendChild(link);
+    }
+  }
+}
 
 export function getSavedTheme(): Theme {
   try {

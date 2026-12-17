@@ -116,7 +116,7 @@ export function QuestionCard({
   }, [submitted, currentSection.correctOptions, selectedOptions]);
 
   return (
-    <article className="classical-frame rounded-md overflow-hidden">
+    <article className="classical-frame classical-corner-frame rounded-md overflow-hidden">
       {/* Header metadata bar */}
       <div className="px-5 py-3.5 border-b border-[var(--border-ink)] bg-[var(--bg-subtle)]/50 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2 text-xs">

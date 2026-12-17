@@ -12,17 +12,25 @@ import {
   Search,
   Shuffle,
   Star,
+  X,
 } from 'lucide-react';
 import { HeroInkBanner } from '../components/InkLandscape';
+import { NetworkErrorCard, PageSkeleton } from '../components/LoadingSkeleton';
 import { MathPreview } from '../components/MathPreview';
 import { SealStamp } from '../components/SealStamp';
 import { useApp } from '../context/AppContext';
 import type { StatusFilter } from '../types/question';
 
-const PAGE_SIZE = 20;
+const STATUS_LABELS: Record<StatusFilter, string> = {
+  all: '全部狀態',
+  unseen: '未做',
+  mastered: '已熟練',
+  wrong: '錯題本',
+  bookmarked: '已珍藏',
+};
 
 export function BrowsePage() {
-  const { indexData, indexLoading, indexError, progress } = useApp();
+  const { indexData, indexLoading, indexError, reloadIndex, lowDataMode, progress } = useApp();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [query, setQuery] = useState(() => searchParams.get('q') ?? '');
@@ -33,8 +41,10 @@ export function BrowsePage() {
   const [typeFilter, setTypeFilter] = useState<string>('all');
   const [difficultyFilter, setDifficultyFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
-  const [showFilters, setShowFilters] = useState(true);
+  const [showFilters, setShowFilters] = useState(false);
   const [page, setPage] = useState(1);
+
+  const pageSize = lowDataMode ? 10 : 20;
 
   useEffect(() => {
     const ch = searchParams.get('chapter');
@@ -112,9 +122,16 @@ export function BrowsePage() {
     progress,
   ]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredItems.length / PAGE_SIZE));
+  const activeFilterCount =
+    (volumeFilter !== 'all' ? 1 : 0) +
+    (chapterFilter !== 'all' ? 1 : 0) +
+    (typeFilter !== 'all' ? 1 : 0) +
+    (difficultyFilter !== 'all' ? 1 : 0) +
+    (statusFilter !== 'all' ? 1 : 0);
+
+  const totalPages = Math.max(1, Math.ceil(filteredItems.length / pageSize));
   const safePage = Math.min(page, totalPages);
-  const pageItems = filteredItems.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  const pageItems = filteredItems.slice((safePage - 1) * pageSize, safePage * pageSize);
   const filteredIds = useMemo(() => filteredItems.map((i) => i.id), [filteredItems]);
 
   const resetFilters = () => {
@@ -129,26 +146,23 @@ export function BrowsePage() {
   };
 
   if (indexLoading) {
-    return (
-      <div className="py-16 text-center font-serif-tc text-[var(--text-muted)]">
-        展卷載入題庫索引中⋯⋯
-      </div>
-    );
+    return <PageSkeleton cards={5} />;
   }
 
   if (indexError || !indexData) {
     return (
-      <div className="py-16 text-center text-[var(--seal-red)]">
-        {indexError ?? '無法載入題庫資料'}
-      </div>
+      <NetworkErrorCard
+        message={indexError ?? '無法載入題庫資料'}
+        onRetry={reloadIndex}
+      />
     );
   }
 
   return (
     <div className="space-y-6">
       {/* Classical Ink-Wash Landscape Hero Banner */}
-      <section className="relative overflow-hidden classical-frame rounded-md px-6 py-7 sm:px-8 sm:py-9">
-        <HeroInkBanner />
+      <section className="relative overflow-hidden classical-frame classical-corner-frame rounded-md px-6 py-7 sm:px-8 sm:py-9">
+        {!lowDataMode && <HeroInkBanner />}
         <div className="relative z-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div className="space-y-2.5 max-w-2xl">
             <div className="flex items-center gap-2.5">
@@ -203,12 +217,95 @@ export function BrowsePage() {
         <button
           type="button"
           onClick={() => setShowFilters((v) => !v)}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-card)] text-sm font-serif-tc text-[var(--text-ink)] hover:bg-[var(--bg-subtle)] cursor-pointer transition-colors"
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-card)] text-sm font-serif-tc text-[var(--text-ink)] hover:bg-[var(--bg-subtle)] cursor-pointer transition-colors shrink-0"
         >
           <Filter className="w-4 h-4 text-[var(--text-muted)]" />
           <span>{showFilters ? '收合卷目篩選' : '展開卷目篩選'}</span>
+          {activeFilterCount > 0 && (
+            <span className="px-1.5 py-0.5 text-[11px] font-mono font-bold rounded-sm bg-[var(--seal-red)] text-[#faf7f0] tabular-nums">
+              {activeFilterCount}
+            </span>
+          )}
         </button>
       </div>
+
+      {/* Active Filter Chips when Filter Panel is collapsed */}
+      {!showFilters && activeFilterCount > 0 && (
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="font-serif-tc text-[var(--text-muted)]">目前篩選：</span>
+          {volumeFilter !== 'all' && (
+            <button
+              type="button"
+              onClick={() => handleVolumeChange('all')}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-card)] hover:border-[var(--seal-red)] cursor-pointer"
+            >
+              <span>第 {volumeFilter} 冊</span>
+              <X className="w-3 h-3 text-[var(--text-muted)]" />
+            </button>
+          )}
+          {chapterFilter !== 'all' && (
+            <button
+              type="button"
+              onClick={() => {
+                setChapterFilter('all');
+                searchParams.delete('chapter');
+                setSearchParams(searchParams, { replace: true });
+                setPage(1);
+              }}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-sm border border-[var(--mineral-blue)]/50 bg-[var(--bg-card)] text-[var(--mineral-blue)] hover:border-[var(--seal-red)] cursor-pointer"
+            >
+              <span>章節：{chapterFilter}</span>
+              <X className="w-3 h-3" />
+            </button>
+          )}
+          {typeFilter !== 'all' && (
+            <button
+              type="button"
+              onClick={() => {
+                setTypeFilter('all');
+                setPage(1);
+              }}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-card)] hover:border-[var(--seal-red)] cursor-pointer"
+            >
+              <span>題型：{typeFilter}</span>
+              <X className="w-3 h-3 text-[var(--text-muted)]" />
+            </button>
+          )}
+          {difficultyFilter !== 'all' && (
+            <button
+              type="button"
+              onClick={() => {
+                setDifficultyFilter('all');
+                setPage(1);
+              }}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-card)] hover:border-[var(--seal-red)] cursor-pointer"
+            >
+              <span>難度：★{difficultyFilter}</span>
+              <X className="w-3 h-3 text-[var(--text-muted)]" />
+            </button>
+          )}
+          {statusFilter !== 'all' && (
+            <button
+              type="button"
+              onClick={() => {
+                setStatusFilter('all');
+                setPage(1);
+              }}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-card)] hover:border-[var(--seal-red)] cursor-pointer"
+            >
+              <span>狀態：{STATUS_LABELS[statusFilter]}</span>
+              <X className="w-3 h-3 text-[var(--text-muted)]" />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={resetFilters}
+            className="text-[var(--seal-red)] hover:underline cursor-pointer font-serif-tc ml-1"
+          >
+            清除全部
+          </button>
+        </div>
+      )}
 
       {/* Filter Panel */}
       {showFilters && (
@@ -355,7 +452,9 @@ export function BrowsePage() {
                 key={item.id}
                 to={`/q/${encodeURIComponent(item.id)}`}
                 state={{ filteredIds }}
-                className={`group block classical-frame rounded-r-md border-l-[3px] ${accentColor} p-4 hover:border-[var(--mineral-blue)] transition-colors`}
+                className={`group block classical-frame rounded-r-md border-l-[3px] ${accentColor} p-4 hover:border-[var(--mineral-blue)] ${
+                  lowDataMode ? '' : 'hover:-translate-y-[1px]'
+                } transition-all`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                   <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -448,7 +547,7 @@ export function BrowsePage() {
             <ChevronLeft className="w-4 h-4" />
             上一頁
           </button>
-          <span className="text-sm font-serif-tc text-[var(--text-muted)]">
+          <span className="text-sm font-serif-tc text-[var(--text-muted)] tabular-nums">
             第 <strong className="text-[var(--text-ink)]">{safePage}</strong> / {totalPages} 頁
           </span>
           <button

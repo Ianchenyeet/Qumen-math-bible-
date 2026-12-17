@@ -63,6 +63,56 @@
   box-shadow: 0 4px 20px -6px rgba(0, 0, 0, 0.45);
 }
 
+/* Classical 烏絲欄 corner ornaments */
+.classical-corner-frame {
+  position: relative;
+}
+
+.classical-corner-frame::before,
+.classical-corner-frame::after {
+  content: '';
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  pointer-events: none;
+  z-index: 20;
+  border-color: var(--seal-red);
+  opacity: 0.45;
+}
+
+.classical-corner-frame::before {
+  top: 6px;
+  left: 6px;
+  border-top: 1.5px solid var(--seal-red);
+  border-left: 1.5px solid var(--seal-red);
+}
+
+.classical-corner-frame::after {
+  bottom: 6px;
+  right: 6px;
+  border-bottom: 1.5px solid var(--seal-red);
+  border-right: 1.5px solid var(--seal-red);
+}
+
+/* Low-data / ultra-fast mode strips heavy textures, blur, shadows & ornaments */
+html.low-data .paper-texture {
+  background-image: none !important;
+}
+
+html.low-data .classical-frame {
+  box-shadow: none !important;
+}
+
+html.low-data .classical-corner-frame::before,
+html.low-data .classical-corner-frame::after {
+  display: none !important;
+}
+
+html.low-data * {
+  backdrop-filter: none !important;
+  transition-duration: 0ms !important;
+}
+
 .classical-rule-double {
   border-top: 2px solid var(--border-ink);
   box-shadow: inset 0 1px 0 0 var(--bg-card), inset 0 2px 0 0 var(--border-ink);

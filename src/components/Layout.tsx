@@ -1,18 +1,18 @@
 import type { ReactNode } from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import { BarChart3, BookOpen, Moon, ScrollText, Shuffle, Sun } from 'lucide-react';
+import { BarChart3, BookOpen, Moon, ScrollText, Shuffle, Sun, Zap } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { FooterInkMist } from './InkLandscape';
 import { SealStamp } from './SealStamp';
 
 export function Layout({ children }: { children: ReactNode }) {
-  const { theme, toggleTheme, progress, indexData } = useApp();
+  const { theme, toggleTheme, lowDataMode, toggleLowDataMode, progress, indexData } = useApp();
 
   const masteredCount = Object.values(progress).filter((s) => s.mastered).length;
   const totalCount = indexData?.stats.originalCount ?? 797;
 
   const navClass = ({ isActive }: { isActive: boolean }) =>
-    `inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium border-b-2 transition-colors ${
+    `inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 text-sm font-medium border-b-2 transition-colors ${
       isActive
         ? 'border-[var(--seal-red)] text-[var(--text-ink)] font-semibold'
         : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-ink)]'
@@ -21,7 +21,7 @@ export function Layout({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg-canvas)] text-[var(--text-ink)] paper-texture transition-colors">
       <header className="sticky top-0 z-30 border-b border-[var(--border-ink)] bg-[var(--bg-card)]/92 backdrop-blur-md">
-        <div className="max-w-5xl mx-auto px-4 h-15 flex items-center justify-between gap-3">
+        <div className="max-w-5xl mx-auto px-4 h-15 flex items-center justify-between gap-2 sm:gap-3">
           <Link
             to="/"
             className="flex items-center gap-2.5 text-[var(--text-ink)] shrink-0 group"
@@ -37,7 +37,7 @@ export function Layout({ children }: { children: ReactNode }) {
             </div>
           </Link>
 
-          <nav className="flex items-center gap-1 sm:gap-3 h-full">
+          <nav className="flex items-center gap-0.5 sm:gap-3 h-full">
             <NavLink to="/" end className={navClass}>
               <BookOpen className="w-4 h-4" />
               <span className="hidden sm:inline font-serif-tc tracking-wide">卷目總覽</span>
@@ -56,17 +56,38 @@ export function Layout({ children }: { children: ReactNode }) {
             </NavLink>
           </nav>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <Link
               to="/stats"
               title="已熟練題數"
-              className="hidden md:inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-subtle)] text-[var(--text-ink)]"
+              className="hidden md:inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-subtle)] text-[var(--text-ink)] tabular-nums"
             >
               <span className="text-[var(--jade-green)] font-semibold">熟練</span>
               <span className="font-mono font-semibold">
                 {masteredCount}/{totalCount}
               </span>
             </Link>
+
+            <button
+              type="button"
+              onClick={toggleLowDataMode}
+              aria-label={lowDataMode ? '關閉低網速省流模式' : '開啟低網速省流模式'}
+              title={
+                lowDataMode
+                  ? '低網速省流模式（已開啟：停用外部字型、紋理與裝飾圖形，點擊切換標準模式）'
+                  : '開啟低網速省流模式（極速載入、節省流量）'
+              }
+              className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-sm border text-xs transition-colors cursor-pointer ${
+                lowDataMode
+                  ? 'border-[var(--jade-green)] bg-[var(--jade-green)]/15 text-[var(--jade-green)] font-semibold'
+                  : 'border-[var(--border-ink)] bg-[var(--bg-subtle)]/70 text-[var(--text-muted)] hover:text-[var(--text-ink)]'
+              }`}
+            >
+              <Zap className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline font-serif-tc">
+                {lowDataMode ? '省流中' : '省流'}
+              </span>
+            </button>
 
             <button
               type="button"
@@ -87,12 +108,12 @@ export function Layout({ children }: { children: ReactNode }) {
       <main className="flex-1 w-full max-w-5xl mx-auto px-4 py-6 sm:py-8">{children}</main>
 
       <footer className="relative border-t border-[var(--border-ink)] bg-[var(--bg-card)]/80 overflow-hidden">
-        <FooterInkMist />
+        {!lowDataMode && <FooterInkMist />}
         <div className="max-w-5xl mx-auto px-4 py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
           <p className="font-serif-tc tracking-wide text-[var(--text-ink)]">
             原題來源：瞿基德老師《瞿門秘笈》，經老師授權公開分享
           </p>
-          <p className="tracking-wide">
+          <p className="tracking-wide tabular-nums">
             共收錄 {indexData?.stats.originalCount ?? 797} 題原題 ·{' '}
             {indexData?.stats.variantCount ?? 1594} 題變體（總計{' '}
             {indexData?.stats.totalCount ?? 2391} 題）· {indexData?.stats.noteCount ?? 64}{' '}
