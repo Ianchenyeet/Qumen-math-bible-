@@ -1,0 +1,20 @@
+{
+  "name": "瞿門秘笈｜高中數學題庫",
+  "short_name": "瞿門秘笈",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#131513",
+  "theme_color": "#131513",
+  "icons": [
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
