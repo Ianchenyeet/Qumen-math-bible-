@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://qumen-math-bible.pages.dev/sitemap.xml

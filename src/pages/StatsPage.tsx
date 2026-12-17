@@ -4,8 +4,15 @@ import { useApp } from '../context/AppContext';
 import { exportProgressJson, validateImportedProgress } from '../lib/storage';
 
 export function StatsPage() {
-  const { indexData, progress, notesProgress, replaceProgress, mergeProgress, clearProgress } =
-    useApp();
+  const {
+    indexData,
+    progress,
+    notesProgress,
+    examHistory,
+    replaceProgress,
+    mergeProgress,
+    clearProgress,
+  } = useApp();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
@@ -50,15 +57,16 @@ export function StatsPage() {
       }
       const qCount = Object.keys(valid.progress).length;
       const nCount = Object.keys(valid.notesProgress).length;
+      const eCount = valid.examHistory.length;
       if (
         window.confirm(
-          `偵測到 ${qCount} 筆題庫紀錄與 ${nCount} 筆重點紀錄。按「確定」合併至現有進度，按「取消」則略過。`
+          `偵測到 ${qCount} 筆題庫紀錄、${nCount} 筆重點紀錄與 ${eCount} 份考卷紀錄。按「確定」合併至現有進度，按「取消」則略過。`
         )
       ) {
-        mergeProgress(valid.progress, valid.notesProgress);
+        mergeProgress(valid.progress, valid.notesProgress, valid.examHistory);
         setNotice({
           type: 'ok',
-          text: `成功匯入並合併 ${qCount} 筆題庫紀錄與 ${nCount} 筆重點紀錄。`,
+          text: `成功匯入並合併 ${qCount} 筆題庫紀錄、${nCount} 筆重點紀錄與 ${eCount} 份考卷紀錄。`,
         });
       }
     } catch {
@@ -134,7 +142,7 @@ export function StatsPage() {
         <div className="flex flex-wrap items-center gap-3 pt-1">
           <button
             type="button"
-            onClick={() => exportProgressJson(progress, notesProgress)}
+            onClick={() => exportProgressJson(progress, notesProgress, examHistory)}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-sm bg-[var(--mineral-blue)] hover:opacity-90 text-[#faf7f0] text-sm font-serif-tc cursor-pointer"
           >
             <Download className="w-4 h-4" />

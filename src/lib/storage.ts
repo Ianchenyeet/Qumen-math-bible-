@@ -1,4 +1,5 @@
 import type {
+  ExamRecord,
   NotesProgressMap,
   NoteStatus,
   QuestionStatus,
@@ -9,7 +10,9 @@ import type {
 const THEME_KEY = 'qumen_theme';
 const PROGRESS_KEY = 'qumen_progress_v1';
 const NOTES_PROGRESS_KEY = 'qumen_notes_progress_v1';
+const EXAM_HISTORY_KEY = 'qumen_exam_history_v1';
 const LOW_DATA_KEY = 'qumen_low_data';
+const MAX_EXAM_HISTORY = 30;
 
 export function getSavedLowDataMode(): boolean {
   try {
@@ -127,9 +130,38 @@ export function saveNotesProgress(progress: NotesProgressMap): void {
   }
 }
 
+export function loadExamHistory(): ExamRecord[] {
+  try {
+    const raw = localStorage.getItem(EXAM_HISTORY_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      return parsed.filter(
+        (e): e is ExamRecord =>
+          Boolean(e) &&
+          typeof e === 'object' &&
+          typeof e.id === 'string' &&
+          Array.isArray(e.items)
+      );
+    }
+  } catch {
+    // ignore
+  }
+  return [];
+}
+
+export function saveExamHistory(history: ExamRecord[]): void {
+  try {
+    localStorage.setItem(EXAM_HISTORY_KEY, JSON.stringify(history.slice(0, MAX_EXAM_HISTORY)));
+  } catch {
+    // ignore
+  }
+}
+
 export interface ImportedBackup {
   progress: UserProgressMap;
   notesProgress: NotesProgressMap;
+  examHistory: ExamRecord[];
 }
 
 export function validateImportedProgress(data: unknown): ImportedBackup | null {
@@ -180,19 +212,32 @@ export function validateImportedProgress(data: unknown): ImportedBackup | null {
     }
   }
 
-  return { progress: cleaned, notesProgress: cleanedNotes };
+  const rawExams = Array.isArray(obj.examHistory) ? obj.examHistory : [];
+  const cleanedExams: ExamRecord[] = rawExams
+    .filter(
+      (e): e is ExamRecord =>
+        Boolean(e) &&
+        typeof e === 'object' &&
+        typeof (e as ExamRecord).id === 'string' &&
+        Array.isArray((e as ExamRecord).items)
+    )
+    .slice(0, MAX_EXAM_HISTORY);
+
+  return { progress: cleaned, notesProgress: cleanedNotes, examHistory: cleanedExams };
 }
 
 export function exportProgressJson(
   progress: UserProgressMap,
-  notesProgress: NotesProgressMap = {}
+  notesProgress: NotesProgressMap = {},
+  examHistory: ExamRecord[] = []
 ): void {
   const payload = {
     app: 'qumen-math',
-    version: 2,
+    version: 3,
     exportedAt: new Date().toISOString(),
     progress,
     notesProgress,
+    examHistory,
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);

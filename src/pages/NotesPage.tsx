@@ -411,25 +411,27 @@ export function NotesPage() {
                         type="button"
                         onClick={() => toggleNoteFlag(note.id, 'read')}
                         title={st.read ? '取消已讀' : '標記已讀'}
-                        className={`p-1.5 rounded-sm border transition-colors cursor-pointer ${
+                        className={`inline-flex items-center gap-1 px-2 py-1 rounded-sm border text-xs font-serif-tc transition-colors cursor-pointer ${
                           st.read
                             ? 'bg-[var(--jade-green)] text-[#faf7f0] border-[var(--jade-green)]'
                             : 'border-[var(--border-ink)] text-[var(--text-muted)] hover:text-[var(--text-ink)]'
                         }`}
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span className="hidden sm:inline">{st.read ? '已讀' : '未讀'}</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => toggleNoteFlag(note.id, 'bookmarked')}
                         title={st.bookmarked ? '取消珍藏' : '珍藏重點'}
-                        className={`p-1.5 rounded-sm border transition-colors cursor-pointer ${
+                        className={`inline-flex items-center gap-1 px-2 py-1 rounded-sm border text-xs font-serif-tc transition-colors cursor-pointer ${
                           st.bookmarked
                             ? 'bg-[var(--gold-ochre)] text-[#faf7f0] border-[var(--gold-ochre)]'
                             : 'border-[var(--border-ink)] text-[var(--text-muted)] hover:text-[var(--text-ink)]'
                         }`}
                       >
                         <Bookmark className="w-3.5 h-3.5" />
+                        <span className="hidden sm:inline">{st.bookmarked ? '已藏' : '珍藏'}</span>
                       </button>
                       <button
                         type="button"

@@ -489,6 +489,18 @@ function main() {
 
   fs.writeFileSync(path.join(OUTPUT_DIR, 'index.json'), JSON.stringify(indexPayload), 'utf8');
 
+  // Generate sitemap.xml for search engine indexing
+  const BASE_URL = 'https://qumen-math-bible.pages.dev';
+  const staticUrls = ['/', '/notes', '/practice', '/stats'];
+  const allUrls = [
+    ...staticUrls.map((p) => `${BASE_URL}${p}`),
+    ...questions.map((q) => `${BASE_URL}/q/${encodeURIComponent(q.id)}`),
+  ];
+  const sitemapXml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${allUrls
+    .map((u) => `  <url><loc>${u}</loc></url>`)
+    .join('\n')}\n</urlset>\n`;
+  fs.writeFileSync(path.join(ROOT_DIR, 'public', 'sitemap.xml'), sitemapXml, 'utf8');
+
   for (const v of volumes) {
     const volQuestions = questions.filter((q) => q.volume === v);
     fs.writeFileSync(

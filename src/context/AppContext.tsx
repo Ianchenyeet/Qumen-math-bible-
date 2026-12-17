@@ -5,12 +5,15 @@ import {
   applyTheme,
   getSavedLowDataMode,
   getSavedTheme,
+  loadExamHistory,
   loadNotesProgress,
   loadProgress,
+  saveExamHistory,
   saveNotesProgress,
   saveProgress,
 } from '../lib/storage';
 import type {
+  ExamRecord,
   IndexData,
   NotesProgressMap,
   NoteStatus,
@@ -30,10 +33,21 @@ interface AppContextValue {
   reloadIndex: () => void;
   progress: UserProgressMap;
   notesProgress: NotesProgressMap;
+  examHistory: ExamRecord[];
   toggleQuestionFlag: (id: string, flag: 'mastered' | 'wrong' | 'bookmarked') => void;
   toggleNoteFlag: (id: string, flag: 'read' | 'bookmarked') => void;
-  replaceProgress: (next: UserProgressMap, nextNotes?: NotesProgressMap) => void;
-  mergeProgress: (incoming: UserProgressMap, incomingNotes?: NotesProgressMap) => void;
+  saveExam: (exam: ExamRecord) => void;
+  deleteExam: (examId: string) => void;
+  replaceProgress: (
+    next: UserProgressMap,
+    nextNotes?: NotesProgressMap,
+    nextExams?: ExamRecord[]
+  ) => void;
+  mergeProgress: (
+    incoming: UserProgressMap,
+    incomingNotes?: NotesProgressMap,
+    incomingExams?: ExamRecord[]
+  ) => void;
   clearProgress: () => void;
 }
 
@@ -48,6 +62,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [reloadTick, setReloadTick] = useState(0);
   const [progress, setProgress] = useState<UserProgressMap>(() => loadProgress());
   const [notesProgress, setNotesProgress] = useState<NotesProgressMap>(() => loadNotesProgress());
+  const [examHistory, setExamHistory] = useState<ExamRecord[]>(() => loadExamHistory());
 
   useEffect(() => {
     applyTheme(theme);
@@ -141,18 +156,45 @@ export function AppProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const saveExam = useCallback((exam: ExamRecord) => {
+    setExamHistory((prev) => {
+      const filtered = prev.filter((e) => e.id !== exam.id);
+      const next = [exam, ...filtered].slice(0, 30);
+      saveExamHistory(next);
+      return next;
+    });
+  }, []);
+
+  const deleteExam = useCallback((examId: string) => {
+    setExamHistory((prev) => {
+      const next = prev.filter((e) => e.id !== examId);
+      saveExamHistory(next);
+      return next;
+    });
+  }, []);
+
   const replaceProgress = useCallback(
-    (next: UserProgressMap, nextNotes: NotesProgressMap = {}) => {
+    (
+      next: UserProgressMap,
+      nextNotes: NotesProgressMap = {},
+      nextExams: ExamRecord[] = []
+    ) => {
       saveProgress(next);
       setProgress(next);
       saveNotesProgress(nextNotes);
       setNotesProgress(nextNotes);
+      saveExamHistory(nextExams);
+      setExamHistory(nextExams);
     },
     []
   );
 
   const mergeProgress = useCallback(
-    (incoming: UserProgressMap, incomingNotes: NotesProgressMap = {}) => {
+    (
+      incoming: UserProgressMap,
+      incomingNotes: NotesProgressMap = {},
+      incomingExams: ExamRecord[] = []
+    ) => {
       setProgress((prev) => {
         const merged: UserProgressMap = { ...prev };
         for (const [id, status] of Object.entries(incoming)) {
@@ -181,6 +223,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
         saveNotesProgress(merged);
         return merged;
       });
+
+      if (incomingExams.length > 0) {
+        setExamHistory((prev) => {
+          const map = new Map<string, ExamRecord>();
+          for (const e of prev) map.set(e.id, e);
+          for (const e of incomingExams) {
+            if (!map.has(e.id)) map.set(e.id, e);
+          }
+          const next = [...map.values()]
+            .sort((a, b) => b.createdAt - a.createdAt)
+            .slice(0, 30);
+          saveExamHistory(next);
+          return next;
+        });
+      }
     },
     []
   );
@@ -190,6 +247,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setProgress({});
     saveNotesProgress({});
     setNotesProgress({});
+    saveExamHistory([]);
+    setExamHistory([]);
   }, []);
 
   return (
@@ -205,8 +264,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
         reloadIndex,
         progress,
         notesProgress,
+        examHistory,
         toggleQuestionFlag,
         toggleNoteFlag,
+        saveExam,
+        deleteExam,
         replaceProgress,
         mergeProgress,
         clearProgress,

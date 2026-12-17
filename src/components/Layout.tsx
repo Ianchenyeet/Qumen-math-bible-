@@ -12,23 +12,30 @@ export function Layout({ children }: { children: ReactNode }) {
   const totalCount = indexData?.stats.originalCount ?? 797;
 
   const navClass = ({ isActive }: { isActive: boolean }) =>
-    `inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 text-sm font-medium border-b-2 transition-colors ${
+    `inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium border-b-2 transition-colors ${
       isActive
         ? 'border-[var(--seal-red)] text-[var(--text-ink)] font-semibold'
         : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-ink)]'
     }`;
 
+  const mobileNavClass = ({ isActive }: { isActive: boolean }) =>
+    `flex flex-col items-center justify-center gap-0.5 py-1.5 text-[11px] font-serif-tc border-b-2 transition-colors ${
+      isActive
+        ? 'border-[var(--seal-red)] text-[var(--text-ink)] font-bold'
+        : 'border-transparent text-[var(--text-muted)]'
+    }`;
+
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg-canvas)] text-[var(--text-ink)] paper-texture transition-colors">
-      <header className="sticky top-0 z-30 border-b border-[var(--border-ink)] bg-[var(--bg-card)]/92 backdrop-blur-md">
-        <div className="max-w-5xl mx-auto px-4 h-15 flex items-center justify-between gap-2 sm:gap-3">
+      <header className="sticky top-0 z-30 border-b border-[var(--border-ink)] bg-[var(--bg-card)]/94 backdrop-blur-md no-print">
+        <div className="max-w-5xl mx-auto px-4 h-14 sm:h-15 flex items-center justify-between gap-2 sm:gap-3">
           <Link
             to="/"
-            className="flex items-center gap-2.5 text-[var(--text-ink)] shrink-0 group"
+            className="flex items-center gap-2 text-[var(--text-ink)] shrink-0 group"
           >
             <SealStamp text="瞿門" size="md" variant="solid" />
             <div className="flex flex-col">
-              <span className="font-serif-tc font-bold text-lg tracking-wider leading-tight">
+              <span className="font-serif-tc font-bold text-base sm:text-lg tracking-wider leading-tight">
                 瞿門秘笈
               </span>
               <span className="hidden sm:block text-[11px] tracking-widest text-[var(--text-muted)]">
@@ -37,22 +44,23 @@ export function Layout({ children }: { children: ReactNode }) {
             </div>
           </Link>
 
-          <nav className="flex items-center gap-0.5 sm:gap-3 h-full">
+          {/* Desktop Navigation */}
+          <nav className="hidden sm:flex items-center gap-3 h-full">
             <NavLink to="/" end className={navClass}>
               <BookOpen className="w-4 h-4" />
-              <span className="hidden sm:inline font-serif-tc tracking-wide">卷目總覽</span>
+              <span className="font-serif-tc tracking-wide">題庫瀏覽</span>
             </NavLink>
             <NavLink to="/notes" className={navClass}>
               <ScrollText className="w-4 h-4" />
-              <span className="hidden sm:inline font-serif-tc tracking-wide">重點整理</span>
+              <span className="font-serif-tc tracking-wide">重點整理</span>
             </NavLink>
             <NavLink to="/practice" className={navClass}>
               <Shuffle className="w-4 h-4" />
-              <span className="hidden sm:inline font-serif-tc tracking-wide">演武練習</span>
+              <span className="font-serif-tc tracking-wide">模擬出題</span>
             </NavLink>
             <NavLink to="/stats" className={navClass}>
               <BarChart3 className="w-4 h-4" />
-              <span className="hidden sm:inline font-serif-tc tracking-wide">修習統計</span>
+              <span className="font-serif-tc tracking-wide">學習統計</span>
             </NavLink>
           </nav>
 
@@ -74,7 +82,7 @@ export function Layout({ children }: { children: ReactNode }) {
               aria-label={lowDataMode ? '關閉低網速省流模式' : '開啟低網速省流模式'}
               title={
                 lowDataMode
-                  ? '低網速省流模式（已開啟：停用外部字型、紋理與裝飾圖形，點擊切換標準模式）'
+                  ? '低網速省流模式（已開啟：停用外部字型與裝飾，點擊切換標準模式）'
                   : '開啟低網速省流模式（極速載入、節省流量）'
               }
               className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-sm border text-xs transition-colors cursor-pointer ${
@@ -84,9 +92,7 @@ export function Layout({ children }: { children: ReactNode }) {
               }`}
             >
               <Zap className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline font-serif-tc">
-                {lowDataMode ? '省流中' : '省流'}
-              </span>
+              <span className="font-serif-tc">{lowDataMode ? '省流中' : '省流'}</span>
             </button>
 
             <button
@@ -94,20 +100,38 @@ export function Layout({ children }: { children: ReactNode }) {
               onClick={toggleTheme}
               aria-label={theme === 'dark' ? '切換為宣紙日覽' : '切換為松煙夜讀'}
               title={theme === 'dark' ? '切換為宣紙日覽（淺色）' : '切換為松煙夜讀（深色）'}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-subtle)]/70 text-[var(--text-muted)] hover:text-[var(--text-ink)] transition-colors cursor-pointer text-xs"
+              className="inline-flex items-center gap-1 px-2 py-1.5 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-subtle)]/70 text-[var(--text-muted)] hover:text-[var(--text-ink)] transition-colors cursor-pointer text-xs"
             >
               {theme === 'dark' ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
-              <span className="hidden sm:inline font-serif-tc">
-                {theme === 'dark' ? '日覽' : '夜讀'}
-              </span>
+              <span className="font-serif-tc">{theme === 'dark' ? '淺色' : '深色'}</span>
             </button>
           </div>
         </div>
+
+        {/* Mobile Sub-Navigation with Explicit Chinese Labels */}
+        <nav className="sm:hidden grid grid-cols-4 border-t border-[var(--border-ink)]/70 bg-[var(--bg-card)]">
+          <NavLink to="/" end className={mobileNavClass}>
+            <BookOpen className="w-4 h-4" />
+            <span>題庫</span>
+          </NavLink>
+          <NavLink to="/notes" className={mobileNavClass}>
+            <ScrollText className="w-4 h-4" />
+            <span>重點</span>
+          </NavLink>
+          <NavLink to="/practice" className={mobileNavClass}>
+            <Shuffle className="w-4 h-4" />
+            <span>出題</span>
+          </NavLink>
+          <NavLink to="/stats" className={mobileNavClass}>
+            <BarChart3 className="w-4 h-4" />
+            <span>統計</span>
+          </NavLink>
+        </nav>
       </header>
 
       <main className="flex-1 w-full max-w-5xl mx-auto px-4 py-6 sm:py-8">{children}</main>
 
-      <footer className="relative border-t border-[var(--border-ink)] bg-[var(--bg-card)]/80 overflow-hidden">
+      <footer className="relative border-t border-[var(--border-ink)] bg-[var(--bg-card)]/80 overflow-hidden no-print">
         {!lowDataMode && <FooterInkMist />}
         <div className="max-w-5xl mx-auto px-4 py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
           <p className="font-serif-tc tracking-wide text-[var(--text-ink)]">

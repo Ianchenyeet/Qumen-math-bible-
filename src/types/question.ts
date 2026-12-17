@@ -107,6 +107,32 @@ export interface NoteStatus {
 
 export type NotesProgressMap = Record<string, NoteStatus>;
 
+export type ExamItemVersion = 'original' | 'A' | 'B';
+
+export interface ExamItemRecord {
+  key: string;
+  questionId: string;
+  volume: number;
+  chapter: string;
+  version: ExamItemVersion;
+  userChoice?: string[];
+  userText?: string;
+  grade?: 'correct' | 'wrong' | 'ungraded';
+  corrected?: boolean;
+}
+
+export interface ExamRecord {
+  id: string;
+  title: string;
+  createdAt: number;
+  submittedAt?: number;
+  status: 'in_progress' | 'graded';
+  includeVariants: boolean;
+  volumes: number[];
+  chapters: string[];
+  items: ExamItemRecord[];
+}
+
 export interface VolumeData {
   volume: number;
   questions: Question[];

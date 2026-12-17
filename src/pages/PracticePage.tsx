@@ -1,41 +1,142 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ChevronRight, Play, RotateCcw, Shuffle } from 'lucide-react';
-import { QuestionCard, type VersionKey } from '../components/QuestionCard';
+import {
+  AlertCircle,
+  ArrowLeft,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  ClipboardCheck,
+  FileDown,
+  History,
+  Lightbulb,
+  Play,
+  PlusCircle,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { ExamPrintSheet, type PrintMode } from '../components/ExamPrintSheet';
+import { NetworkErrorCard, PageSkeleton } from '../components/LoadingSkeleton';
+import { MathContent } from '../components/MathContent';
 import { SealStamp } from '../components/SealStamp';
 import { useApp } from '../context/AppContext';
-import { fetchQuestionById } from '../lib/dataLoader';
-import type { Question, StatusFilter } from '../types/question';
+import { fetchQuestionById, fetchVolumeMap } from '../lib/dataLoader';
+import type {
+  ExamItemRecord,
+  ExamItemVersion,
+  ExamRecord,
+  Question,
+  QuestionSection,
+  StatusFilter,
+} from '../types/question';
 
-interface DrawnItem {
-  question: Question;
-  version: VersionKey;
+type ReviewFilter = 'all' | 'wrong' | 'ungraded' | 'corrected';
+
+function resolveSection(q: Question, version: ExamItemVersion): QuestionSection {
+  if (version === 'A') return q.variants.find((v) => v.key === 'A') ?? q.original;
+  if (version === 'B') return q.variants.find((v) => v.key === 'B') ?? q.original;
+  return q.original;
+}
+
+function versionLabel(version: ExamItemVersion): string {
+  if (version === 'original') return '原題';
+  return `變體 ${version}`;
+}
+
+function shuffleArray<T>(arr: T[]): T[] {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
 }
 
 export function PracticePage() {
-  const { indexData, progress } = useApp();
+  const {
+    indexData,
+    indexLoading,
+    indexError,
+    reloadIndex,
+    progress,
+    toggleQuestionFlag,
+    examHistory,
+    saveExam,
+    deleteExam,
+  } = useApp();
   const [searchParams] = useSearchParams();
 
+  const [homeTab, setHomeTab] = useState<'new' | 'history'>('new');
   const [selectedVolumes, setSelectedVolumes] = useState<number[]>([1, 2, 3]);
   const [selectedChapters, setSelectedChapters] = useState<string[]>(() => {
     const ch = searchParams.get('chapter');
     return ch ? [ch] : [];
   });
+  const [customCountInput, setCustomCountInput] = useState<string>('10');
+  const [statusPool, setStatusPool] = useState<StatusFilter>('all');
+  const [includeVariants, setIncludeVariants] = useState<boolean>(true);
+  const [examTitleInput, setExamTitleInput] = useState<string>('');
+
+  const [loadingExam, setLoadingExam] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [activeExamId, setActiveExamId] = useState<string | null>(null);
+  const [questionsMap, setQuestionsMap] = useState<Map<string, Question>>(new Map());
+  const [reviewFilter, setReviewFilter] = useState<ReviewFilter>('all');
+  const [openHints, setOpenHints] = useState<Set<string>>(new Set());
+  const [openExplanations, setOpenExplanations] = useState<Set<string>>(new Set());
+  const [printMode, setPrintMode] = useState<PrintMode>(null);
 
   useEffect(() => {
     const ch = searchParams.get('chapter');
     if (ch) {
       setSelectedChapters([ch]);
+      setHomeTab('new');
     }
   }, [searchParams]);
-  const [count, setCount] = useState<number>(10);
-  const [statusPool, setStatusPool] = useState<StatusFilter>('all');
-  const [includeVariants, setIncludeVariants] = useState<boolean>(true);
 
-  const [loading, setLoading] = useState(false);
-  const [sessionItems, setSessionItems] = useState<DrawnItem[] | null>(null);
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [finished, setFinished] = useState(false);
+  const activeExam = useMemo(
+    () => examHistory.find((e) => e.id === activeExamId) ?? null,
+    [examHistory, activeExamId]
+  );
+
+  // Load full question data whenever activeExam changes
+  useEffect(() => {
+    if (!activeExam) return;
+    let cancelled = false;
+    setLoadingExam(true);
+    setLoadError(null);
+
+    const neededVols = [...new Set(activeExam.items.map((i) => i.volume))];
+    Promise.all(neededVols.map((v) => fetchVolumeMap(v)))
+      .then((maps) => {
+        if (cancelled) return;
+        const merged = new Map<string, Question>();
+        for (const m of maps) {
+          for (const [k, q] of m.entries()) merged.set(k, q);
+        }
+        setQuestionsMap(merged);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setLoadError(err instanceof Error ? err.message : '載入考卷題目失敗');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingExam(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeExamId]);
+
+  // Reset printMode on afterprint
+  useEffect(() => {
+    const onAfterPrint = () => setPrintMode(null);
+    window.addEventListener('afterprint', onAfterPrint);
+    return () => window.removeEventListener('afterprint', onAfterPrint);
+  }, []);
 
   const availableChapters = useMemo(() => {
     if (!indexData) return [];
@@ -64,6 +165,53 @@ export function PracticePage() {
     });
   }, [indexData, selectedVolumes, selectedChapters, statusPool, progress]);
 
+  // Exact unique candidate slots: each original + variant A + variant B counts as 1 distinct item
+  const candidatePool = useMemo(() => {
+    const pool: Array<{
+      key: string;
+      questionId: string;
+      volume: number;
+      chapter: string;
+      version: ExamItemVersion;
+    }> = [];
+
+    for (const item of candidateItems) {
+      pool.push({
+        key: `${item.id}#original`,
+        questionId: item.id,
+        volume: item.volume,
+        chapter: item.chapter,
+        version: 'original',
+      });
+      if (includeVariants) {
+        if (item.variantTitles.length >= 1) {
+          pool.push({
+            key: `${item.id}#A`,
+            questionId: item.id,
+            volume: item.volume,
+            chapter: item.chapter,
+            version: 'A',
+          });
+        }
+        if (item.variantTitles.length >= 2) {
+          pool.push({
+            key: `${item.id}#B`,
+            questionId: item.id,
+            volume: item.volume,
+            chapter: item.chapter,
+            version: 'B',
+          });
+        }
+      }
+    }
+    return pool;
+  }, [candidateItems, includeVariants]);
+
+  const maxPoolSize = candidatePool.length;
+  const parsedCount = Number.parseInt(customCountInput, 10);
+  const isCountValid =
+    Number.isFinite(parsedCount) && parsedCount >= 1 && parsedCount <= maxPoolSize;
+
   const toggleVolume = (v: number) => {
     setSelectedVolumes((prev) =>
       prev.includes(v) ? prev.filter((x) => x !== v) : [...prev, v].sort((a, b) => a - b)
@@ -76,297 +224,980 @@ export function PracticePage() {
     );
   };
 
-  const startSession = async () => {
-    if (candidateItems.length === 0) return;
-    setLoading(true);
+  const handleGenerateExam = async () => {
+    if (!isCountValid || maxPoolSize === 0) return;
+    setLoadingExam(true);
+    setLoadError(null);
     try {
-      const shuffled = [...candidateItems].sort(() => Math.random() - 0.5);
-      const picked = shuffled.slice(0, Math.min(count, shuffled.length));
-      const loaded = await Promise.all(
-        picked.map((item) => fetchQuestionById(item.id, item.volume))
-      );
-
-      const drawn: DrawnItem[] = [];
-      for (const q of loaded) {
-        if (!q) continue;
-        let version: VersionKey = 'original';
-        if (includeVariants) {
-          const pool: VersionKey[] = ['original', ...q.variants.map((v) => v.key)];
-          version = pool[Math.floor(Math.random() * pool.length)];
-        }
-        drawn.push({ question: q, version });
+      const picked = shuffleArray(candidatePool).slice(0, parsedCount);
+      const neededVols = [...new Set(picked.map((p) => p.volume))];
+      const maps = await Promise.all(neededVols.map((v) => fetchVolumeMap(v)));
+      const merged = new Map<string, Question>();
+      for (const m of maps) {
+        for (const [k, q] of m.entries()) merged.set(k, q);
       }
 
-      setSessionItems(drawn);
-      setCurrentIndex(0);
-      setFinished(false);
+      // Fallback ensure all picked questions exist
+      for (const p of picked) {
+        if (!merged.has(p.questionId)) {
+          const q = await fetchQuestionById(p.questionId, p.volume);
+          if (q) merged.set(q.id, q);
+        }
+      }
+
+      const defaultTitle =
+        examTitleInput.trim() ||
+        (selectedChapters.length === 1
+          ? `${selectedChapters[0]} 模擬測驗（${parsedCount} 題）`
+          : `綜合模擬考卷（${parsedCount} 題）`);
+
+      const newExam: ExamRecord = {
+        id: `EXAM-${Date.now()}`,
+        title: defaultTitle,
+        createdAt: Date.now(),
+        status: 'in_progress',
+        includeVariants,
+        volumes: [...selectedVolumes],
+        chapters: [...selectedChapters],
+        items: picked.map((p) => ({
+          key: p.key,
+          questionId: p.questionId,
+          volume: p.volume,
+          chapter: p.chapter,
+          version: p.version,
+        })),
+      };
+
+      setQuestionsMap(merged);
+      saveExam(newExam);
+      setActiveExamId(newExam.id);
+      setReviewFilter('all');
+      setOpenHints(new Set());
+      setOpenExplanations(new Set());
+    } catch (err: unknown) {
+      setLoadError(err instanceof Error ? err.message : '生成考卷失敗，請重試');
     } finally {
-      setLoading(false);
+      setLoadingExam(false);
     }
   };
 
-  const resetSession = () => {
-    setSessionItems(null);
-    setCurrentIndex(0);
-    setFinished(false);
+  const updateExamItem = (key: string, updater: (item: ExamItemRecord) => ExamItemRecord) => {
+    if (!activeExam) return;
+    const updated: ExamRecord = {
+      ...activeExam,
+      items: activeExam.items.map((it) => (it.key === key ? updater(it) : it)),
+    };
+    saveExam(updated);
   };
 
-  if (!indexData) {
+  const handleToggleChoice = (item: ExamItemRecord, label: string, mode: 'single' | 'multi') => {
+    if (!activeExam || activeExam.status !== 'in_progress') return;
+    updateExamItem(item.key, (cur) => {
+      const prev = cur.userChoice ?? [];
+      if (mode === 'single') {
+        return { ...cur, userChoice: prev.includes(label) ? [] : [label] };
+      }
+      const next = prev.includes(label)
+        ? prev.filter((l) => l !== label)
+        : [...prev, label];
+      return { ...cur, userChoice: next };
+    });
+  };
+
+  const handleSubmitAndGrade = () => {
+    if (!activeExam) return;
+    const unansweredChoices = activeExam.items.filter((it) => {
+      const q = questionsMap.get(it.questionId);
+      if (!q) return false;
+      const sec = resolveSection(q, it.version);
+      const isChoice = sec.interactiveMode === 'single' || sec.interactiveMode === 'multi';
+      return isChoice && (!it.userChoice || it.userChoice.length === 0);
+    }).length;
+
+    if (
+      unansweredChoices > 0 &&
+      !window.confirm(`尚有 ${unansweredChoices} 題選擇題未作答，確定要現在交卷並批改嗎？`)
+    ) {
+      return;
+    }
+
+    const gradedItems: ExamItemRecord[] = activeExam.items.map((it) => {
+      const q = questionsMap.get(it.questionId);
+      if (!q) return { ...it, grade: 'ungraded' };
+      const sec = resolveSection(q, it.version);
+
+      if (sec.interactiveMode === 'single' || sec.interactiveMode === 'multi') {
+        const correctSet = new Set(sec.correctOptions ?? []);
+        const userSet = new Set(it.userChoice ?? []);
+        const isCorrect =
+          correctSet.size > 0 &&
+          correctSet.size === userSet.size &&
+          [...correctSet].every((c) => userSet.has(c));
+        return { ...it, grade: isCorrect ? 'correct' : 'wrong' };
+      }
+      return { ...it, grade: 'ungraded' };
+    });
+
+    const gradedExam: ExamRecord = {
+      ...activeExam,
+      status: 'graded',
+      submittedAt: Date.now(),
+      items: gradedItems,
+    };
+    saveExam(gradedExam);
+    setReviewFilter('all');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const triggerPrint = (mode: 'questions' | 'answers') => {
+    if (
+      mode === 'answers' &&
+      activeExam?.status === 'in_progress' &&
+      !window.confirm('本試卷尚未交卷，確定要先下載／列印「解答與解析卷 PDF」嗎？')
+    ) {
+      return;
+    }
+    setPrintMode(mode);
+    requestAnimationFrame(() => {
+      window.setTimeout(() => {
+        window.print();
+      }, 90);
+    });
+  };
+
+  if (indexLoading) {
+    return <PageSkeleton cards={4} />;
+  }
+
+  if (indexError || !indexData) {
     return (
-      <div className="py-16 text-center font-serif-tc text-[var(--text-muted)]">
-        載入題庫索引中⋯⋯
-      </div>
+      <NetworkErrorCard
+        message={indexError ?? '無法載入題庫索引'}
+        onRetry={reloadIndex}
+      />
     );
   }
 
-  // Active Practice Session
-  if (sessionItems && !finished) {
-    const active = sessionItems[currentIndex];
-    const progressPct = Math.round(((currentIndex + 1) / sessionItems.length) * 100);
-
-    return (
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <span className="text-sm font-serif-tc font-semibold">
-              演武進度：{currentIndex + 1} / {sessionItems.length}
-            </span>
-            <span className="text-xs px-2 py-0.5 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-subtle)] text-[var(--mineral-blue)] font-serif-tc">
-              {active.version === 'original' ? '原題' : `變體 ${active.version}`}
-            </span>
-          </div>
-
-          <button
-            type="button"
-            onClick={resetSession}
-            className="inline-flex items-center gap-1.5 text-xs font-serif-tc text-[var(--text-muted)] hover:text-[var(--text-ink)] cursor-pointer"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span>結束練習</span>
-          </button>
-        </div>
-
-        <div className="h-1.5 rounded-full bg-[var(--bg-subtle)] overflow-hidden border border-[var(--border-ink)]/50">
-          <div
-            className="h-full bg-[var(--seal-red)] transition-all duration-300"
-            style={{ width: `${progressPct}%` }}
-          />
-        </div>
-
-        <QuestionCard question={active.question} initialVersion={active.version} />
-
-        <div className="flex items-center justify-between pt-2">
-          <button
-            type="button"
-            disabled={currentIndex === 0}
-            onClick={() => {
-              setCurrentIndex((i) => Math.max(0, i - 1));
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            className="px-4 py-2 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-card)] text-sm font-serif-tc disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed hover:bg-[var(--bg-subtle)]"
-          >
-            上一題
-          </button>
-
-          {currentIndex < sessionItems.length - 1 ? (
-            <button
-              type="button"
-              onClick={() => {
-                setCurrentIndex((i) => i + 1);
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              className="inline-flex items-center gap-1.5 px-5 py-2 rounded-sm bg-[var(--mineral-blue)] hover:opacity-90 text-[#faf7f0] text-sm font-serif-tc font-medium cursor-pointer"
-            >
-              <span>下一題</span>
-              <ChevronRight className="w-4 h-4" />
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setFinished(true)}
-              className="px-5 py-2 rounded-sm bg-[var(--jade-green)] hover:opacity-90 text-[#faf7f0] text-sm font-serif-tc font-medium cursor-pointer"
-            >
-              完成本次演武
-            </button>
-          )}
-        </div>
-      </div>
-    );
-  }
-
-  // Finished Summary
-  if (sessionItems && finished) {
-    return (
-      <div className="max-w-xl mx-auto classical-frame rounded-md p-8 text-center space-y-5">
-        <div className="flex justify-center">
-          <SealStamp text="功成" size="lg" variant="outline" />
-        </div>
-        <h2 className="text-xl font-serif-tc font-bold tracking-wide">本次演武模擬練習完成！</h2>
-        <p className="text-sm text-[var(--text-muted)] leading-relaxed">
-          已完成 {sessionItems.length} 題練習。你可以再抽一組題目，或前往「修習統計」檢視整體進度。
-        </p>
-        <div className="flex flex-wrap justify-center gap-3 pt-2">
-          <button
-            type="button"
-            onClick={startSession}
-            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-sm bg-[var(--seal-red)] hover:opacity-90 text-[#faf7f0] text-sm font-serif-tc font-medium cursor-pointer"
-          >
-            <Shuffle className="w-4 h-4" />
-            <span>再抽一組</span>
-          </button>
-          <button
-            type="button"
-            onClick={resetSession}
-            className="px-5 py-2.5 rounded-sm border border-[var(--border-ink)] text-sm font-serif-tc hover:bg-[var(--bg-subtle)] cursor-pointer"
-          >
-            返回設定
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  // Setup Form
-  return (
-    <div className="max-w-3xl mx-auto classical-frame rounded-md p-6 sm:p-8 space-y-6">
-      <div className="border-b border-[var(--border-ink)] pb-4 flex items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-serif-tc font-bold tracking-wider mb-1">
-            隨機抽題 · 演武模擬練習
-          </h1>
-          <p className="text-xs sm:text-sm text-[var(--text-muted)]">
-            自選冊別、章節與題數，並可選擇是否將變體 A / B 納入隨機抽題池。
-          </p>
-        </div>
-        <SealStamp text="演武" size="md" variant="outline" />
-      </div>
-
-      {/* Volumes */}
-      <div className="space-y-2">
-        <label className="block text-sm font-serif-tc font-semibold">一、選擇冊別</label>
-        <div className="flex flex-wrap gap-2">
-          {indexData.volumes.map((v) => {
-            const active = selectedVolumes.includes(v);
-            return (
-              <button
-                key={v}
-                type="button"
-                onClick={() => toggleVolume(v)}
-                className={`px-4 py-2 rounded-sm text-sm font-serif-tc border transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-[var(--mineral-blue)] text-[#faf7f0] border-[var(--mineral-blue)]'
-                    : 'border-[var(--border-ink)] text-[var(--text-muted)] hover:text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]'
-                }`}
-              >
-                第 {v} 冊
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Chapters */}
-      <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <label className="block text-sm font-serif-tc font-semibold">
-            二、選擇章節（未選代表全收）
-          </label>
-          {selectedChapters.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setSelectedChapters([])}
-              className="text-xs font-serif-tc text-[var(--seal-red)] hover:underline cursor-pointer"
-            >
-              清除章節篩選
-            </button>
-          )}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {availableChapters.map((ch) => {
-            const active = selectedChapters.includes(ch);
-            return (
-              <button
-                key={ch}
-                type="button"
-                onClick={() => toggleChapter(ch)}
-                className={`px-3 py-1.5 rounded-sm text-xs font-serif-tc border transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-[var(--mineral-blue)] text-[#faf7f0] border-[var(--mineral-blue)]'
-                    : 'border-[var(--border-ink)] text-[var(--text-muted)] hover:text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]'
-                }`}
-              >
-                {ch}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Count & Pool */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div>
-          <label className="block text-sm font-serif-tc font-semibold mb-2">三、抽題數量</label>
-          <div className="flex items-center gap-2">
-            {[5, 10, 15, 20].map((n) => (
-              <button
-                key={n}
-                type="button"
-                onClick={() => setCount(n)}
-                className={`px-3 py-2 rounded-sm text-sm font-serif-tc border cursor-pointer ${
-                  count === n
-                    ? 'bg-[var(--mineral-blue)] text-[#faf7f0] border-[var(--mineral-blue)]'
-                    : 'border-[var(--border-ink)] text-[var(--text-muted)] hover:text-[var(--text-ink)]'
-                }`}
-              >
-                {n} 題
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div>
-          <label className="block text-sm font-serif-tc font-semibold mb-2">四、題庫範圍</label>
-          <select
-            value={statusPool}
-            onChange={(e) => setStatusPool(e.target.value as StatusFilter)}
-            className="w-full px-3 py-2 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-subtle)]/60 text-sm text-[var(--text-ink)]"
-          >
-            <option value="all">全部題目</option>
-            <option value="unseen">僅未做題目</option>
-            <option value="wrong">僅錯題本</option>
-            <option value="bookmarked">僅已珍藏</option>
-          </select>
-        </div>
-      </div>
-
-      {/* Variants toggle */}
-      <label className="flex items-center gap-2.5 cursor-pointer select-none">
-        <input
-          type="checkbox"
-          checked={includeVariants}
-          onChange={(e) => setIncludeVariants(e.target.checked)}
-          className="w-4 h-4 rounded-xs accent-[var(--seal-red)]"
+  // ==================== ACTIVE EXAM VIEW (IN PROGRESS OR GRADED) ====================
+  if (activeExam) {
+    if (loadingExam) {
+      return <PageSkeleton cards={4} />;
+    }
+    if (loadError) {
+      return (
+        <NetworkErrorCard
+          message={loadError}
+          onRetry={() => setActiveExamId(activeExam.id)}
         />
-        <span className="text-sm font-serif-tc font-medium">
-          將變體 A / 變體 B 納入隨機抽題池
-        </span>
-      </label>
+      );
+    }
 
-      {/* Start */}
-      <div className="pt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-ink)]">
-        <span className="text-sm text-[var(--text-muted)]">
-          目前符合題池：<strong className="text-[var(--text-ink)]">{candidateItems.length}</strong> 題
-        </span>
+    const isGraded = activeExam.status === 'graded';
+    const answeredCount = activeExam.items.filter((it) => {
+      const q = questionsMap.get(it.questionId);
+      if (!q) return false;
+      const sec = resolveSection(q, it.version);
+      if (sec.interactiveMode === 'single' || sec.interactiveMode === 'multi') {
+        return Boolean(it.userChoice && it.userChoice.length > 0);
+      }
+      return Boolean(it.userText && it.userText.trim().length > 0);
+    }).length;
+
+    const correctCount = activeExam.items.filter((i) => i.grade === 'correct').length;
+    const wrongCount = activeExam.items.filter((i) => i.grade === 'wrong').length;
+    const ungradedCount = activeExam.items.filter((i) => i.grade === 'ungraded').length;
+    const correctedCount = activeExam.items.filter((i) => i.corrected).length;
+
+    const visibleItems = activeExam.items
+      .map((item, idx) => ({ item, idx }))
+      .filter(({ item }) => {
+        if (!isGraded || reviewFilter === 'all') return true;
+        if (reviewFilter === 'wrong') return item.grade === 'wrong';
+        if (reviewFilter === 'ungraded') return item.grade === 'ungraded';
+        if (reviewFilter === 'corrected') return Boolean(item.corrected);
+        return true;
+      });
+
+    return (
+      <>
+        <div className="space-y-5 no-print">
+          {/* Top Exam Toolbar */}
+          <div className="classical-frame rounded-md p-4 sm:p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => setActiveExamId(null)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-subtle)]/60 text-xs font-serif-tc hover:bg-[var(--bg-subtle)] cursor-pointer shrink-0"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>考卷列表</span>
+                </button>
+                <h1 className="font-serif-tc font-bold text-base sm:text-lg truncate">
+                  {activeExam.title}
+                </h1>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => triggerPrint('questions')}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-card)] hover:bg-[var(--bg-subtle)] text-xs font-serif-tc cursor-pointer"
+                >
+                  <FileDown className="w-3.5 h-3.5 text-[var(--mineral-blue)]" />
+                  <span>下載題目卷 PDF</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => triggerPrint('answers')}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-card)] hover:bg-[var(--bg-subtle)] text-xs font-serif-tc cursor-pointer"
+                >
+                  <FileDown className="w-3.5 h-3.5 text-[var(--seal-red)]" />
+                  <span>下載解答解析卷 PDF</span>
+                </button>
+              </div>
+            </div>
+
+            {!isGraded ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border-ink)]/60 text-xs text-[var(--text-muted)]">
+                <span className="font-serif-tc">
+                  作答模式：寫完後按下「交卷並一次批改」，才會顯示對錯與詳解。
+                </span>
+                <span className="tabular-nums font-semibold text-[var(--text-ink)]">
+                  已填寫 {answeredCount} / {activeExam.items.length} 題
+                </span>
+              </div>
+            ) : (
+              <div className="pt-3 border-t border-[var(--border-ink)]/60 space-y-3">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
+                  <div className="p-2.5 rounded-sm bg-[var(--jade-green)]/10 border border-[var(--jade-green)]/30">
+                    <div className="text-[11px] font-serif-tc text-[var(--jade-green)]">答對</div>
+                    <div className="text-lg font-bold tabular-nums text-[var(--jade-green)]">
+                      {correctCount}
+                    </div>
+                  </div>
+                  <div className="p-2.5 rounded-sm bg-[var(--seal-red)]/10 border border-[var(--seal-red)]/30">
+                    <div className="text-[11px] font-serif-tc text-[var(--seal-red)]">答錯</div>
+                    <div className="text-lg font-bold tabular-nums text-[var(--seal-red)]">
+                      {wrongCount}
+                    </div>
+                  </div>
+                  <div className="p-2.5 rounded-sm bg-[var(--gold-ochre)]/10 border border-[var(--gold-ochre)]/30">
+                    <div className="text-[11px] font-serif-tc text-[var(--gold-ochre)]">
+                      填充/計算待自評
+                    </div>
+                    <div className="text-lg font-bold tabular-nums text-[var(--gold-ochre)]">
+                      {ungradedCount}
+                    </div>
+                  </div>
+                  <div className="p-2.5 rounded-sm bg-[var(--mineral-blue)]/10 border border-[var(--mineral-blue)]/30">
+                    <div className="text-[11px] font-serif-tc text-[var(--mineral-blue)]">
+                      已訂正
+                    </div>
+                    <div className="text-lg font-bold tabular-nums text-[var(--mineral-blue)]">
+                      {correctedCount}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Review Filter Pills */}
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  {(
+                    [
+                      ['all', `全部 (${activeExam.items.length})`],
+                      ['wrong', `只看錯題 (${wrongCount})`],
+                      ['ungraded', `待自評 (${ungradedCount})`],
+                      ['corrected', `已訂正 (${correctedCount})`],
+                    ] as Array<[ReviewFilter, string]>
+                  ).map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setReviewFilter(key)}
+                      className={`px-3 py-1 rounded-sm border font-serif-tc cursor-pointer ${
+                        reviewFilter === key
+                          ? 'bg-[var(--mineral-blue)] text-[#faf7f0] border-[var(--mineral-blue)]'
+                          : 'border-[var(--border-ink)] text-[var(--text-muted)] hover:text-[var(--text-ink)]'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Quick Number Jump Strip */}
+            <div className="flex flex-wrap gap-1.5 pt-1">
+              {activeExam.items.map((it, idx) => {
+                const q = questionsMap.get(it.questionId);
+                const sec = q ? resolveSection(q, it.version) : null;
+                const isChoice =
+                  sec && (sec.interactiveMode === 'single' || sec.interactiveMode === 'multi');
+                const filled = isChoice
+                  ? Boolean(it.userChoice && it.userChoice.length > 0)
+                  : Boolean(it.userText && it.userText.trim().length > 0);
+
+                let pillStyle = filled
+                  ? 'bg-[var(--mineral-blue)] text-[#faf7f0] border-[var(--mineral-blue)]'
+                  : 'bg-[var(--bg-card)] text-[var(--text-muted)] border-[var(--border-ink)]';
+
+                if (isGraded) {
+                  if (it.grade === 'correct') {
+                    pillStyle = 'bg-[var(--jade-green)] text-[#faf7f0] border-[var(--jade-green)]';
+                  } else if (it.grade === 'wrong') {
+                    pillStyle = 'bg-[var(--seal-red)] text-[#faf7f0] border-[var(--seal-red)]';
+                  } else {
+                    pillStyle =
+                      'bg-[var(--gold-ochre)]/20 text-[var(--gold-ochre)] border-[var(--gold-ochre)]';
+                  }
+                }
+
+                return (
+                  <button
+                    key={it.key}
+                    type="button"
+                    onClick={() => {
+                      document
+                        .getElementById(`exam-q-${idx + 1}`)
+                        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }}
+                    className={`w-7 h-7 rounded-sm border text-xs font-mono font-semibold tabular-nums cursor-pointer ${pillStyle}`}
+                  >
+                    {idx + 1}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Question List */}
+          <div className="space-y-5">
+            {visibleItems.map(({ item, idx }) => {
+              const q = questionsMap.get(item.questionId);
+              if (!q) return null;
+              const sec = resolveSection(q, item.version);
+              const isChoice = sec.interactiveMode === 'single' || sec.interactiveMode === 'multi';
+              const globalStatus = progress[q.id] ?? {};
+              const hintOpen = openHints.has(item.key);
+              const expOpen = openExplanations.has(item.key);
+
+              return (
+                <article
+                  key={item.key}
+                  id={`exam-q-${idx + 1}`}
+                  className="classical-frame classical-corner-frame rounded-md overflow-hidden scroll-mt-20"
+                >
+                  {/* Question Header */}
+                  <div className="px-5 py-3 border-b border-[var(--border-ink)] bg-[var(--bg-subtle)]/50 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <SealStamp
+                        text={`第${idx + 1}題`}
+                        size="sm"
+                        variant="solid"
+                        className="font-serif-tc"
+                      />
+                      <span className="font-mono font-semibold text-[var(--text-ink)]">
+                        {q.id}
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-card)] text-[var(--mineral-blue)] font-serif-tc">
+                        {versionLabel(item.version)}
+                      </span>
+                      <span className="font-serif-tc text-[var(--text-muted)]">{q.chapter}</span>
+                      <span className="text-[var(--text-muted)]">· {q.questionType}</span>
+                    </div>
+
+                    {isGraded && (
+                      <div className="flex items-center gap-2 text-xs font-serif-tc font-semibold">
+                        {item.grade === 'correct' && (
+                          <span className="text-[var(--jade-green)] inline-flex items-center gap-1">
+                            <CheckCircle2 className="w-3.5 h-3.5" /> 答對
+                          </span>
+                        )}
+                        {item.grade === 'wrong' && (
+                          <span className="text-[var(--seal-red)] inline-flex items-center gap-1">
+                            <AlertCircle className="w-3.5 h-3.5" /> 答錯
+                          </span>
+                        )}
+                        {item.grade === 'ungraded' && (
+                          <span className="text-[var(--gold-ochre)]">待自評</span>
+                        )}
+                        {item.corrected && (
+                          <span className="px-1.5 py-0.5 rounded-sm bg-[var(--mineral-blue)]/15 text-[var(--mineral-blue)]">
+                            已訂正
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Stem & Options */}
+                  <div className="p-5 sm:p-6 space-y-4">
+                    <MathContent content={sec.stem} className="text-base" />
+
+                    {/* Choice Options */}
+                    {isChoice && sec.options && (
+                      <div className="space-y-2">
+                        {sec.options.map((opt) => {
+                          const selected = (item.userChoice ?? []).includes(opt.label);
+                          const isCorrectOpt = (sec.correctOptions ?? []).includes(opt.label);
+
+                          let optStyle =
+                            'border-[var(--border-ink)] bg-[var(--bg-subtle)]/30 hover:border-[var(--mineral-blue)]';
+                          if (isGraded) {
+                            if (isCorrectOpt && selected) {
+                              optStyle = 'border-[var(--jade-green)] bg-[var(--jade-green)]/12';
+                            } else if (isCorrectOpt && !selected) {
+                              optStyle = 'border-[var(--gold-ochre)] bg-[var(--gold-ochre)]/12';
+                            } else if (!isCorrectOpt && selected) {
+                              optStyle = 'border-[var(--seal-red)] bg-[var(--seal-red)]/12';
+                            }
+                          } else if (selected) {
+                            optStyle =
+                              'border-[var(--mineral-blue)] bg-[var(--mineral-blue)]/12 ring-1 ring-[var(--mineral-blue)]/30';
+                          }
+
+                          return (
+                            <button
+                              key={opt.label}
+                              type="button"
+                              disabled={isGraded}
+                              onClick={() =>
+                                handleToggleChoice(
+                                  item,
+                                  opt.label,
+                                  sec.interactiveMode as 'single' | 'multi'
+                                )
+                              }
+                              className={`w-full text-left flex items-start gap-3 p-3 rounded-md border transition-colors cursor-pointer disabled:cursor-default ${optStyle}`}
+                            >
+                              <span
+                                className={`shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-xs font-serif-tc font-bold border ${
+                                  selected
+                                    ? 'bg-[var(--mineral-blue)] text-[#faf7f0] border-[var(--mineral-blue)]'
+                                    : 'bg-[var(--bg-card)] text-[var(--text-ink)] border-[var(--border-ink)]'
+                                }`}
+                              >
+                                {opt.label}
+                              </span>
+                              <div className="flex-1 min-w-0 pt-0.5">
+                                <MathContent content={opt.content} />
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {/* Non-interactive options (if any) */}
+                    {!isChoice && sec.options && sec.options.length > 0 && (
+                      <div className="space-y-2">
+                        {sec.options.map((opt) => (
+                          <div
+                            key={opt.label}
+                            className="flex items-start gap-3 p-3 rounded-md border border-[var(--border-ink)] bg-[var(--bg-subtle)]/30"
+                          >
+                            <span className="shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-xs font-serif-tc font-bold border border-[var(--border-ink)] bg-[var(--bg-card)]">
+                              {opt.label}
+                            </span>
+                            <div className="flex-1 min-w-0 pt-0.5">
+                              <MathContent content={opt.content} />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Fill-in / Calc Scratchpad (in-progress) */}
+                    {!isChoice && !isGraded && (
+                      <div>
+                        <label className="block text-xs font-serif-tc text-[var(--text-muted)] mb-1">
+                          作答／計算筆記（交卷後可對照參考答案自評）：
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={item.userText ?? ''}
+                          onChange={(e) =>
+                            updateExamItem(item.key, (cur) => ({
+                              ...cur,
+                              userText: e.target.value,
+                            }))
+                          }
+                          placeholder="在此輸入你的答案或算式紀錄⋯⋯"
+                          className="w-full px-3 py-2 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-subtle)]/40 text-sm focus:outline-none focus:border-[var(--mineral-blue)]"
+                        />
+                      </div>
+                    )}
+
+                    {/* Post-Grading: Answer, Self-Check, Hint, Explanation, Correction */}
+                    {isGraded && (
+                      <div className="pt-3 border-t border-[var(--border-ink)]/70 space-y-3">
+                        <div className="p-3.5 rounded-r-md border border-[var(--border-ink)] border-l-[3px] border-l-[var(--jade-green)] bg-[var(--bg-subtle)]/35 space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-xs font-serif-tc font-bold text-[var(--jade-green)]">
+                              參考答案
+                            </span>
+                            {!isChoice && item.userText && (
+                              <span className="text-xs text-[var(--text-muted)]">
+                                你的作答：<strong className="text-[var(--text-ink)]">{item.userText}</strong>
+                              </span>
+                            )}
+                          </div>
+                          <MathContent content={sec.answer} />
+                        </div>
+
+                        {/* Self-grade buttons for fill-in/calc */}
+                        {!isChoice && (
+                          <div className="flex flex-wrap items-center gap-2 text-xs">
+                            <span className="font-serif-tc text-[var(--text-muted)]">自我批改：</span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateExamItem(item.key, (cur) => ({ ...cur, grade: 'correct' }))
+                              }
+                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-sm border font-serif-tc cursor-pointer ${
+                                item.grade === 'correct'
+                                  ? 'bg-[var(--jade-green)] text-[#faf7f0] border-[var(--jade-green)]'
+                                  : 'border-[var(--border-ink)] hover:bg-[var(--bg-subtle)]'
+                              }`}
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                              判定答對
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateExamItem(item.key, (cur) => ({ ...cur, grade: 'wrong' }))
+                              }
+                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-sm border font-serif-tc cursor-pointer ${
+                                item.grade === 'wrong'
+                                  ? 'bg-[var(--seal-red)] text-[#faf7f0] border-[var(--seal-red)]'
+                                  : 'border-[var(--border-ink)] hover:bg-[var(--bg-subtle)]'
+                              }`}
+                            >
+                              <X className="w-3.5 h-3.5" />
+                              判定答錯
+                            </button>
+                          </div>
+                        )}
+
+                        {/* Unlocked Hint / Explanation / Individual Correction */}
+                        <div className="flex flex-wrap items-center gap-2">
+                          {q.teacherTip && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setOpenHints((prev) => {
+                                  const next = new Set(prev);
+                                  if (next.has(item.key)) next.delete(item.key);
+                                  else next.add(item.key);
+                                  return next;
+                                })
+                              }
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-sm border border-[var(--border-ink)] text-xs font-serif-tc hover:bg-[var(--bg-subtle)] cursor-pointer"
+                            >
+                              <Lightbulb className="w-3.5 h-3.5 text-[var(--gold-ochre)]" />
+                              <span>{hintOpen ? '收合點撥' : '師門點撥'}</span>
+                              {hintOpen ? (
+                                <ChevronUp className="w-3.5 h-3.5" />
+                              ) : (
+                                <ChevronDown className="w-3.5 h-3.5" />
+                              )}
+                            </button>
+                          )}
+
+                          {sec.explanation && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setOpenExplanations((prev) => {
+                                  const next = new Set(prev);
+                                  if (next.has(item.key)) next.delete(item.key);
+                                  else next.add(item.key);
+                                  return next;
+                                })
+                              }
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-sm border border-[var(--border-ink)] text-xs font-serif-tc hover:bg-[var(--bg-subtle)] cursor-pointer"
+                            >
+                              <span>{expOpen ? '收合詳解' : '查看詳解推演'}</span>
+                              {expOpen ? (
+                                <ChevronUp className="w-3.5 h-3.5" />
+                              ) : (
+                                <ChevronDown className="w-3.5 h-3.5" />
+                              )}
+                            </button>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateExamItem(item.key, (cur) => ({
+                                ...cur,
+                                corrected: !cur.corrected,
+                              }))
+                            }
+                            className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-sm border text-xs font-serif-tc cursor-pointer ${
+                              item.corrected
+                                ? 'bg-[var(--mineral-blue)] text-[#faf7f0] border-[var(--mineral-blue)]'
+                                : 'border-[var(--border-ink)] hover:bg-[var(--bg-subtle)]'
+                            }`}
+                          >
+                            <ClipboardCheck className="w-3.5 h-3.5" />
+                            <span>{item.corrected ? '已訂正 ✓' : '標記已訂正'}</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => toggleQuestionFlag(q.id, 'wrong')}
+                            className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-sm border text-xs font-serif-tc cursor-pointer ${
+                              globalStatus.wrong
+                                ? 'bg-[var(--seal-red)] text-[#faf7f0] border-[var(--seal-red)]'
+                                : 'border-[var(--border-ink)] text-[var(--text-muted)] hover:text-[var(--text-ink)]'
+                            }`}
+                          >
+                            <AlertCircle className="w-3.5 h-3.5" />
+                            <span>{globalStatus.wrong ? '在錯題本中' : '收入錯題本'}</span>
+                          </button>
+                        </div>
+
+                        {hintOpen && q.teacherTip && (
+                          <div className="p-3.5 rounded-r-md border border-[var(--border-ink)] border-l-[3px] border-l-[var(--gold-ochre)] bg-[var(--bg-subtle)]/40">
+                            <div className="text-xs font-serif-tc font-bold text-[var(--gold-ochre)] mb-1">
+                              師門點撥
+                            </div>
+                            <MathContent content={q.teacherTip} className="text-sm" />
+                          </div>
+                        )}
+
+                        {expOpen && sec.explanation && (
+                          <div className="p-4 rounded-r-md border border-[var(--border-ink)] border-l-[3px] border-l-[var(--mineral-blue)] bg-[var(--bg-subtle)]/40">
+                            <div className="text-xs font-serif-tc font-bold text-[var(--mineral-blue)] mb-1.5">
+                              詳解推演
+                            </div>
+                            <MathContent content={sec.explanation} className="text-sm" />
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+
+          {/* Submit Exam Bar */}
+          {!isGraded && (
+            <div className="classical-frame rounded-md p-5 flex flex-wrap items-center justify-between gap-3">
+              <div className="text-sm font-serif-tc text-[var(--text-muted)]">
+                確認作答完畢後，請點擊右側按鈕進行一次批改。
+              </div>
+              <button
+                type="button"
+                onClick={handleSubmitAndGrade}
+                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-sm bg-[var(--seal-red)] hover:opacity-90 text-[#faf7f0] text-sm font-serif-tc font-semibold cursor-pointer"
+              >
+                <ClipboardCheck className="w-4 h-4" />
+                <span>交卷並一次批改</span>
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Printable Vector PDF Sheet */}
+        <ExamPrintSheet mode={printMode} exam={activeExam} questionsMap={questionsMap} />
+      </>
+    );
+  }
+
+  // ==================== HOME: GENERATOR + EXAM HISTORY ====================
+  return (
+    <div className="max-w-3xl mx-auto space-y-5">
+      {/* Top Tabs */}
+      <div className="flex items-center gap-2 border-b border-[var(--border-ink)]">
         <button
           type="button"
-          disabled={candidateItems.length === 0 || loading}
-          onClick={startSession}
-          className="inline-flex items-center gap-2 px-6 py-2.5 rounded-sm bg-[var(--seal-red)] hover:opacity-90 disabled:opacity-40 text-[#faf7f0] text-sm font-serif-tc font-semibold transition-opacity cursor-pointer disabled:cursor-not-allowed"
+          onClick={() => setHomeTab('new')}
+          className={`inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-serif-tc border-b-2 cursor-pointer transition-colors ${
+            homeTab === 'new'
+              ? 'border-[var(--seal-red)] text-[var(--text-ink)] font-bold'
+              : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-ink)]'
+          }`}
         >
-          <Play className="w-4 h-4" />
-          <span>{loading ? '抽題載入中⋯⋯' : '開始演武練習'}</span>
+          <PlusCircle className="w-4 h-4" />
+          <span>建立新考卷</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setHomeTab('history')}
+          className={`inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-serif-tc border-b-2 cursor-pointer transition-colors ${
+            homeTab === 'history'
+              ? 'border-[var(--seal-red)] text-[var(--text-ink)] font-bold'
+              : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-ink)]'
+          }`}
+        >
+          <History className="w-4 h-4" />
+          <span className="tabular-nums">考卷紀錄（{examHistory.length}）</span>
         </button>
       </div>
+
+      {homeTab === 'history' ? (
+        <div className="space-y-3">
+          {examHistory.length === 0 ? (
+            <div className="classical-frame rounded-md p-10 text-center space-y-3">
+              <p className="font-serif-tc text-[var(--text-muted)]">
+                目前尚無考卷紀錄，請先建立一份模擬試卷。
+              </p>
+              <button
+                type="button"
+                onClick={() => setHomeTab('new')}
+                className="px-4 py-2 rounded-sm bg-[var(--seal-red)] text-[#faf7f0] text-sm font-serif-tc cursor-pointer"
+              >
+                前往出題
+              </button>
+            </div>
+          ) : (
+            examHistory.map((ex) => {
+              const correct = ex.items.filter((i) => i.grade === 'correct').length;
+              const wrong = ex.items.filter((i) => i.grade === 'wrong').length;
+              const corrected = ex.items.filter((i) => i.corrected).length;
+              const dateText = new Date(ex.createdAt).toLocaleString('zh-TW', {
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+              });
+
+              return (
+                <div
+                  key={ex.id}
+                  className="classical-frame rounded-md p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`text-[11px] px-2 py-0.5 rounded-sm font-serif-tc font-semibold ${
+                          ex.status === 'graded'
+                            ? 'bg-[var(--jade-green)]/15 text-[var(--jade-green)]'
+                            : 'bg-[var(--gold-ochre)]/15 text-[var(--gold-ochre)]'
+                        }`}
+                      >
+                        {ex.status === 'graded' ? '已批改' : '作答中'}
+                      </span>
+                      <span className="font-serif-tc font-bold text-sm">{ex.title}</span>
+                    </div>
+                    <div className="text-xs text-[var(--text-muted)] tabular-nums">
+                      建立於 {dateText} · 共 {ex.items.length} 題
+                      {ex.status === 'graded' &&
+                        ` · 答對 ${correct} / 答錯 ${wrong} / 已訂正 ${corrected}`}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setActiveExamId(ex.id)}
+                      className="px-3.5 py-1.5 rounded-sm bg-[var(--mineral-blue)] hover:opacity-90 text-[#faf7f0] text-xs font-serif-tc cursor-pointer"
+                    >
+                      {ex.status === 'graded' ? '檢視與訂正' : '繼續作答'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (window.confirm(`確定要刪除考卷「${ex.title}」的紀錄嗎？`)) {
+                          deleteExam(ex.id);
+                        }
+                      }}
+                      title="刪除考卷紀錄"
+                      className="p-1.5 rounded-sm border border-[var(--border-ink)] text-[var(--text-muted)] hover:text-[var(--seal-red)] cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+      ) : (
+        <div className="classical-frame classical-corner-frame rounded-md p-6 sm:p-8 space-y-6">
+          <div className="border-b border-[var(--border-ink)] pb-4 flex items-center justify-between gap-3">
+            <div>
+              <h1 className="text-xl font-serif-tc font-bold tracking-wider mb-1">
+                模擬出題 · 整份試卷生成器
+              </h1>
+              <p className="text-xs sm:text-sm text-[var(--text-muted)]">
+                從不重複題池中隨機組卷（原題與變體各自獨立），支援線上嚴格測驗、交卷批改訂正，以及下載題目／解答 PDF。
+              </p>
+            </div>
+            <SealStamp text="出題" size="md" variant="outline" />
+          </div>
+
+          {/* Exam Title */}
+          <div>
+            <label className="block text-sm font-serif-tc font-semibold mb-1.5">
+              考卷名稱（選填）
+            </label>
+            <input
+              type="text"
+              value={examTitleInput}
+              onChange={(e) => setExamTitleInput(e.target.value)}
+              placeholder="例如：第一次段考複習卷、三角函數特訓⋯⋯"
+              className="w-full px-3 py-2 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-subtle)]/50 text-sm focus:outline-none focus:border-[var(--mineral-blue)]"
+            />
+          </div>
+
+          {/* Volumes */}
+          <div className="space-y-2">
+            <label className="block text-sm font-serif-tc font-semibold">一、選擇冊別</label>
+            <div className="flex flex-wrap gap-2">
+              {indexData.volumes.map((v) => {
+                const active = selectedVolumes.includes(v);
+                return (
+                  <button
+                    key={v}
+                    type="button"
+                    onClick={() => toggleVolume(v)}
+                    className={`px-4 py-2 rounded-sm text-sm font-serif-tc border transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[var(--mineral-blue)] text-[#faf7f0] border-[var(--mineral-blue)]'
+                        : 'border-[var(--border-ink)] text-[var(--text-muted)] hover:text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]'
+                    }`}
+                  >
+                    第 {v} 冊
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Chapters */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <label className="block text-sm font-serif-tc font-semibold">
+                二、選擇章節（未選代表全收）
+              </label>
+              {selectedChapters.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedChapters([])}
+                  className="text-xs font-serif-tc text-[var(--seal-red)] hover:underline cursor-pointer"
+                >
+                  清除章節篩選
+                </button>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {availableChapters.map((ch) => {
+                const active = selectedChapters.includes(ch);
+                return (
+                  <button
+                    key={ch}
+                    type="button"
+                    onClick={() => toggleChapter(ch)}
+                    className={`px-3 py-1.5 rounded-sm text-xs font-serif-tc border transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[var(--mineral-blue)] text-[#faf7f0] border-[var(--mineral-blue)]'
+                        : 'border-[var(--border-ink)] text-[var(--text-muted)] hover:text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]'
+                    }`}
+                  >
+                    {ch}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Custom Count & Pool */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-serif-tc font-semibold mb-2">
+                三、自訂出題數量（上限 {maxPoolSize} 題）
+              </label>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="number"
+                  min={1}
+                  max={Math.max(1, maxPoolSize)}
+                  value={customCountInput}
+                  onChange={(e) => setCustomCountInput(e.target.value)}
+                  className="w-24 px-3 py-2 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-subtle)]/60 text-sm font-mono tabular-nums focus:outline-none focus:border-[var(--mineral-blue)]"
+                />
+                {[5, 10, 15, 20, 30].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    disabled={n > maxPoolSize}
+                    onClick={() => setCustomCountInput(String(n))}
+                    className={`px-2.5 py-2 rounded-sm text-xs font-serif-tc border cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed ${
+                      parsedCount === n
+                        ? 'bg-[var(--mineral-blue)] text-[#faf7f0] border-[var(--mineral-blue)]'
+                        : 'border-[var(--border-ink)] text-[var(--text-muted)] hover:text-[var(--text-ink)]'
+                    }`}
+                  >
+                    {n}
+                  </button>
+                ))}
+              </div>
+              {!isCountValid && maxPoolSize > 0 && (
+                <p className="text-xs text-[var(--seal-red)] mt-1.5">
+                  請輸入 1 到 {maxPoolSize} 之間的題數（不可大於總題數，且不可重複出題）。
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label className="block text-sm font-serif-tc font-semibold mb-2">
+                四、題庫範圍
+              </label>
+              <select
+                value={statusPool}
+                onChange={(e) => setStatusPool(e.target.value as StatusFilter)}
+                className="w-full px-3 py-2 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-subtle)]/60 text-sm text-[var(--text-ink)]"
+              >
+                <option value="all">全部題目</option>
+                <option value="unseen">僅未做題目</option>
+                <option value="wrong">僅錯題本</option>
+                <option value="bookmarked">僅已珍藏</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Variants toggle */}
+          <label className="flex items-start gap-2.5 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={includeVariants}
+              onChange={(e) => setIncludeVariants(e.target.checked)}
+              className="w-4 h-4 mt-0.5 rounded-xs accent-[var(--seal-red)]"
+            />
+            <span className="text-sm font-serif-tc">
+              <strong>將變體 A / 變體 B 視為獨立題目納入抽題池</strong>
+              <span className="block text-xs text-[var(--text-muted)] mt-0.5">
+                勾選後將從原題與所有變體（全題庫共 2,391 題）中不重複挑選；取消則僅抽原題（797 題）。
+              </span>
+            </span>
+          </label>
+
+          {loadError && <div className="text-xs text-[var(--seal-red)]">{loadError}</div>}
+
+          {/* Generate Button */}
+          <div className="pt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-ink)]">
+            <span className="text-sm text-[var(--text-muted)] tabular-nums">
+              目前可用不重複題池：<strong className="text-[var(--text-ink)]">{maxPoolSize}</strong> 題
+            </span>
+            <button
+              type="button"
+              disabled={!isCountValid || maxPoolSize === 0 || loadingExam}
+              onClick={handleGenerateExam}
+              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-sm bg-[var(--seal-red)] hover:opacity-90 disabled:opacity-40 text-[#faf7f0] text-sm font-serif-tc font-semibold transition-opacity cursor-pointer disabled:cursor-not-allowed"
+            >
+              <Play className="w-4 h-4" />
+              <span>{loadingExam ? '組卷載入中⋯⋯' : '生成整份考卷'}</span>
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
