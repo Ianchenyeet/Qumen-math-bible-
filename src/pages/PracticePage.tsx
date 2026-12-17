@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
   ArrowLeft,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -13,6 +14,7 @@ import {
   Play,
   PlusCircle,
   Trash2,
+  X,
 } from 'lucide-react';
 import { ExamPrintSheet, type PrintMode } from '../components/ExamPrintSheet';
 import { FillBlankInput } from '../components/FillBlankInput';
@@ -338,6 +340,9 @@ export function PracticePage() {
       if (sec.interactiveMode === 'single' || sec.interactiveMode === 'multi') {
         return !it.userChoice || it.userChoice.length === 0;
       }
+      if (sec.interactiveMode === 'proof') {
+        return !it.userText || !it.userText.trim();
+      }
       return !it.userBlanks || it.userBlanks.every((b) => !b.trim());
     }).length;
 
@@ -361,6 +366,10 @@ export function PracticePage() {
           correctSet.size === userSet.size &&
           [...correctSet].every((c) => userSet.has(c));
         return { ...it, grade: isCorrect ? 'correct' : 'wrong' };
+      }
+
+      if (sec.interactiveMode === 'proof') {
+        return { ...it, grade: 'ungraded' };
       }
 
       const fillSpec = getFillSpec(sec);
@@ -429,6 +438,9 @@ export function PracticePage() {
       const sec = resolveSection(q, it.version);
       if (sec.interactiveMode === 'single' || sec.interactiveMode === 'multi') {
         return Boolean(it.userChoice && it.userChoice.length > 0);
+      }
+      if (sec.interactiveMode === 'proof') {
+        return Boolean(it.userText && it.userText.trim().length > 0);
       }
       return Boolean(it.userBlanks && it.userBlanks.some((b) => b.trim().length > 0));
     }).length;
@@ -564,7 +576,9 @@ export function PracticePage() {
                   sec && (sec.interactiveMode === 'single' || sec.interactiveMode === 'multi');
                 const filled = isChoice
                   ? Boolean(it.userChoice && it.userChoice.length > 0)
-                  : Boolean(it.userBlanks && it.userBlanks.some((b) => b.trim().length > 0));
+                  : sec?.interactiveMode === 'proof'
+                    ? Boolean(it.userText && it.userText.trim().length > 0)
+                    : Boolean(it.userBlanks && it.userBlanks.some((b) => b.trim().length > 0));
 
                 let pillStyle = filled
                   ? 'bg-[var(--mineral-blue)] text-[#faf7f0] border-[var(--mineral-blue)]'
@@ -646,6 +660,9 @@ export function PracticePage() {
                           <span className="text-[var(--seal-red)] inline-flex items-center gap-1">
                             <AlertCircle className="w-3.5 h-3.5" /> 答錯
                           </span>
+                        )}
+                        {item.grade === 'ungraded' && (
+                          <span className="text-[var(--gold-ochre)]">證明題待自評</span>
                         )}
                         {item.corrected && (
                           <span className="px-1.5 py-0.5 rounded-sm bg-[var(--mineral-blue)]/15 text-[var(--mineral-blue)]">
@@ -733,8 +750,29 @@ export function PracticePage() {
                       </div>
                     )}
 
-                    {/* GSAT Fill-in-the-blank for non-choice questions */}
-                    {!isChoice && (() => {
+                    {/* Proof question: free-text input during exam, self-grade after submit */}
+                    {!isChoice && sec.interactiveMode === 'proof' && !isGraded && (
+                      <div>
+                        <label className="block text-xs font-serif-tc text-[var(--text-muted)] mb-1">
+                          證明／作答筆記（交卷後可對照詳解自行批改）：
+                        </label>
+                        <textarea
+                          rows={3}
+                          value={item.userText ?? ''}
+                          onChange={(e) =>
+                            updateExamItem(item.key, (cur) => ({
+                              ...cur,
+                              userText: e.target.value,
+                            }))
+                          }
+                          placeholder="在此輸入你的證明思路或計算答案⋯⋯"
+                          className="w-full px-3 py-2 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-subtle)]/40 text-sm focus:outline-none focus:border-[var(--mineral-blue)]"
+                        />
+                      </div>
+                    )}
+
+                    {/* GSAT Fill-in-the-blank for non-choice, non-proof questions */}
+                    {!isChoice && sec.interactiveMode !== 'proof' && (() => {
                       const fillSpec = getFillSpec(sec);
                       return (
                         <FillBlankInput
@@ -762,11 +800,52 @@ export function PracticePage() {
                     {isGraded && (
                       <div className="pt-3 border-t border-[var(--border-ink)]/70 space-y-3">
                         <div className="p-3.5 rounded-r-md border border-[var(--border-ink)] border-l-[3px] border-l-[var(--jade-green)] bg-[var(--bg-subtle)]/35 space-y-2">
-                          <span className="text-xs font-serif-tc font-bold text-[var(--jade-green)] block">
-                            完整參考答案
-                          </span>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-xs font-serif-tc font-bold text-[var(--jade-green)]">
+                              完整參考答案
+                            </span>
+                            {sec.interactiveMode === 'proof' && item.userText && (
+                              <span className="text-xs text-[var(--text-muted)]">
+                                你的作答：<strong className="text-[var(--text-ink)]">{item.userText}</strong>
+                              </span>
+                            )}
+                          </div>
                           <MathContent content={sec.answer} />
                         </div>
+
+                        {sec.interactiveMode === 'proof' && (
+                          <div className="flex flex-wrap items-center gap-2 text-xs">
+                            <span className="font-serif-tc text-[var(--text-muted)]">證明題自行批改：</span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateExamItem(item.key, (cur) => ({ ...cur, grade: 'correct' }))
+                              }
+                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-sm border font-serif-tc cursor-pointer ${
+                                item.grade === 'correct'
+                                  ? 'bg-[var(--jade-green)] text-[#faf7f0] border-[var(--jade-green)]'
+                                  : 'border-[var(--border-ink)] hover:bg-[var(--bg-subtle)]'
+                              }`}
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                              判定答對
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateExamItem(item.key, (cur) => ({ ...cur, grade: 'wrong' }))
+                              }
+                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-sm border font-serif-tc cursor-pointer ${
+                                item.grade === 'wrong'
+                                  ? 'bg-[var(--seal-red)] text-[#faf7f0] border-[var(--seal-red)]'
+                                  : 'border-[var(--border-ink)] hover:bg-[var(--bg-subtle)]'
+                              }`}
+                            >
+                              <X className="w-3.5 h-3.5" />
+                              判定答錯
+                            </button>
+                          </div>
+                        )}
 
                         {/* Unlocked Hint / Explanation / Individual Correction */}
                         <div className="flex flex-wrap items-center gap-2">

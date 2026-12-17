@@ -234,7 +234,7 @@ function parseSection(sectionBody, questionType) {
 
   const options = parseOptions(rawOptions);
 
-  let interactiveMode = 'fill';
+  let interactiveMode = answer.includes('證明見解析') ? 'proof' : 'fill';
   let correctOptions = [];
 
   if (options.length > 0 && /^(\([A-Za-z0-9]+\)[\s、,，]*)+$/.test(answer)) {

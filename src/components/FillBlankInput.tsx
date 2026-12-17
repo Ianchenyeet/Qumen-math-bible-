@@ -38,13 +38,8 @@ export function FillBlankInput({
           <span>作答格式（請依序填入下方對應編號）</span>
           <span className="tabular-nums">共 {blanks.length} 格</span>
         </div>
-        <div className="px-3.5 py-3 space-y-2">
+        <div className="px-3.5 py-3">
           <MathContent content={template} className="text-sm sm:text-base leading-[2.35]" />
-          {template.includes('證明見解析') && (
-            <p className="text-xs text-[var(--gold-ochre)] border-t border-[var(--border-ink)]/50 pt-2">
-              含證明小題：請於紙上書寫推導過程，下方僅針對數值空格自動批改，交卷後可展開詳解對照證明步驟。
-            </p>
-          )}
         </div>
       </div>
 

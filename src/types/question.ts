@@ -2,7 +2,7 @@ export type Theme = 'dark' | 'light';
 
 export type QuestionType = '填充' | '單選' | '多選' | '計算';
 
-export type InteractiveMode = 'single' | 'multi' | 'fill';
+export type InteractiveMode = 'single' | 'multi' | 'fill' | 'proof';
 
 export interface OptionItem {
   label: string;
@@ -120,7 +120,7 @@ export interface ExamItemRecord {
   userChoice?: string[];
   userBlanks?: string[];
   userText?: string;
-  grade?: 'correct' | 'wrong';
+  grade?: 'correct' | 'wrong' | 'ungraded';
   corrected?: boolean;
 }
 

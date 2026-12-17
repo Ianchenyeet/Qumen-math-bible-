@@ -110,8 +110,11 @@ export function QuestionCard({
     setSubmitted(false);
   };
 
+  const isProofMode = currentSection.interactiveMode === 'proof';
   const isFillMode =
-    currentSection.interactiveMode !== 'single' && currentSection.interactiveMode !== 'multi';
+    !isProofMode &&
+    currentSection.interactiveMode !== 'single' &&
+    currentSection.interactiveMode !== 'multi';
 
   const currentFillSpec = useMemo(() => getFillSpec(currentSection), [currentSection]);
 
@@ -323,6 +326,20 @@ export function QuestionCard({
             </div>
           )}
 
+        {/* Free-text scratchpad for proof questions */}
+        {isProofMode && (
+          <div className="space-y-2 pt-1">
+            <label className="block text-xs font-serif-tc text-[var(--text-muted)]">
+              證明／作答筆記（可書寫推導思路後，點擊下方「顯示答案」與「詳解推演」自行對照）：
+            </label>
+            <textarea
+              rows={3}
+              placeholder="在此輸入證明過程或計算結果⋯⋯"
+              className="w-full px-3 py-2 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-subtle)]/40 text-sm focus:outline-none focus:border-[var(--mineral-blue)]"
+            />
+          </div>
+        )}
+
         {/* GSAT-style Fill-in-the-blank for non-choice questions */}
         {isFillMode && (
           <div className="space-y-3 pt-1">
@@ -408,7 +425,7 @@ export function QuestionCard({
             </button>
           )}
 
-          {currentSection.interactiveMode === 'fill' && (
+          {(isFillMode || isProofMode) && (
             <button
               type="button"
               onClick={() => setShowAnswer((v) => !v)}
@@ -459,7 +476,7 @@ export function QuestionCard({
           </div>
         )}
 
-        {showAnswer && currentSection.interactiveMode === 'fill' && (
+        {showAnswer && (isFillMode || isProofMode) && (
           <div className="p-4 rounded-r-md border border-[var(--border-ink)] border-l-[3px] border-l-[var(--jade-green)] bg-[var(--bg-subtle)]/40">
             <div className="text-xs font-serif-tc font-bold text-[var(--jade-green)] mb-1.5">
               參考答案
