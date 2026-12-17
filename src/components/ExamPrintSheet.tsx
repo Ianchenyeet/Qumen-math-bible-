@@ -109,11 +109,16 @@ export function ExamPrintSheet({ mode, exam, questionsMap }: ExamPrintSheetProps
                       ))}
                     </div>
                   )}
-                  {(!sec.options || sec.options.length === 0) && (
+                  {sec.interactiveMode === 'fill' && sec.fillTemplate ? (
+                    <div className="p-2.5 border border-[#cccccc] rounded-sm bg-[#fafafa] text-xs">
+                      <span className="font-bold mr-1.5">作答格式：</span>
+                      <MathContent content={sec.fillTemplate} className="inline-block text-xs" />
+                    </div>
+                  ) : (!sec.options || sec.options.length === 0) ? (
                     <div className="h-16 border border-dashed border-[#cccccc] rounded-sm px-2 py-1 text-[10px] text-[#777777]">
                       作答區
                     </div>
-                  )}
+                  ) : null}
                 </div>
               ) : (
                 <div className="space-y-2.5 text-sm">

@@ -14,7 +14,9 @@ import {
   Star,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { gradeFillBlanks } from '../lib/grading';
 import type { Question, QuestionSection } from '../types/question';
+import { FillBlankInput } from './FillBlankInput';
 import { MathContent } from './MathContent';
 import { SealStamp } from './SealStamp';
 
@@ -37,6 +39,7 @@ export function QuestionCard({
 
   const [activeVersion, setActiveVersion] = useState<VersionKey>(initialVersion);
   const [selectedOptions, setSelectedOptions] = useState<string[]>([]);
+  const [fillValues, setFillValues] = useState<string[]>([]);
   const [submitted, setSubmitted] = useState(false);
 
   const [showTip, setShowTip] = useState(false);
@@ -49,6 +52,7 @@ export function QuestionCard({
 
   useEffect(() => {
     setSelectedOptions([]);
+    setFillValues([]);
     setSubmitted(false);
     setShowTip(false);
     setShowAnswer(false);
@@ -102,7 +106,20 @@ export function QuestionCard({
 
   const handleResetChoice = () => {
     setSelectedOptions([]);
+    setFillValues([]);
     setSubmitted(false);
+  };
+
+  const fillGradeResult = useMemo(() => {
+    if (!submitted || currentSection.interactiveMode !== 'fill') return null;
+    return gradeFillBlanks(fillValues, currentSection.fillBlanks ?? []);
+  }, [submitted, currentSection, fillValues]);
+
+  const handleCheckFill = () => {
+    if (fillValues.every((v) => !v.trim())) return;
+    setSubmitted(true);
+    const res = gradeFillBlanks(fillValues, currentSection.fillBlanks ?? []);
+    onAttempted?.(res.isAllCorrect);
   };
 
   const isChoiceCorrect = useMemo(() => {
@@ -301,26 +318,74 @@ export function QuestionCard({
             </div>
           )}
 
-        {/* Read-only options when interactiveMode === 'reveal' */}
-        {currentSection.interactiveMode === 'reveal' &&
-          currentSection.options &&
-          currentSection.options.length > 0 && (
-            <div className="space-y-2.5 pt-1">
-              {currentSection.options.map((opt) => (
-                <div
-                  key={opt.label}
-                  className="flex items-start gap-3 p-3.5 rounded-md border border-[var(--border-ink)] bg-[var(--bg-subtle)]/35"
-                >
-                  <span className="shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-xs font-serif-tc font-bold border border-[var(--border-ink)] bg-[var(--bg-card)] text-[var(--text-ink)]">
-                    {opt.label}
-                  </span>
-                  <div className="flex-1 min-w-0 pt-0.5">
-                    <MathContent content={opt.content} />
+        {/* GSAT-style Fill-in-the-blank for non-choice questions */}
+        {currentSection.interactiveMode === 'fill' && (
+          <div className="space-y-3 pt-1">
+            {currentSection.options && currentSection.options.length > 0 && (
+              <div className="space-y-2.5">
+                {currentSection.options.map((opt) => (
+                  <div
+                    key={opt.label}
+                    className="flex items-start gap-3 p-3.5 rounded-md border border-[var(--border-ink)] bg-[var(--bg-subtle)]/35"
+                  >
+                    <span className="shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-xs font-serif-tc font-bold border border-[var(--border-ink)] bg-[var(--bg-card)] text-[var(--text-ink)]">
+                      {opt.label}
+                    </span>
+                    <div className="flex-1 min-w-0 pt-0.5">
+                      <MathContent content={opt.content} />
+                    </div>
                   </div>
+                ))}
+              </div>
+            )}
+
+            {currentSection.fillTemplate && currentSection.fillBlanks && (
+              <>
+                <FillBlankInput
+                  template={currentSection.fillTemplate}
+                  blanks={currentSection.fillBlanks}
+                  values={fillValues}
+                  onChange={setFillValues}
+                  disabled={submitted}
+                  graded={submitted}
+                  perBlankResults={fillGradeResult?.perBlank}
+                />
+                <div className="flex flex-wrap items-center gap-3 pt-1">
+                  {!submitted ? (
+                    <button
+                      type="button"
+                      disabled={fillValues.every((v) => !v.trim())}
+                      onClick={handleCheckFill}
+                      className="px-4 py-2 rounded-sm bg-[var(--mineral-blue)] hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed text-[#faf7f0] text-sm font-serif-tc font-medium transition-opacity cursor-pointer"
+                    >
+                      核對答案
+                    </button>
+                  ) : (
+                    <>
+                      <div
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-sm font-semibold border ${
+                          fillGradeResult?.isAllCorrect
+                            ? 'border-[var(--jade-green)]/40 bg-[var(--jade-green)]/12 text-[var(--jade-green)]'
+                            : 'border-[var(--seal-red)]/40 bg-[var(--seal-red)]/12 text-[var(--seal-red)]'
+                        }`}
+                      >
+                        {fillGradeResult?.isAllCorrect ? '全對！' : '有誤，請對照正解訂正'}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleResetChoice}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-sm text-xs font-medium border border-[var(--border-ink)] text-[var(--text-muted)] hover:text-[var(--text-ink)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>重作</span>
+                      </button>
+                    </>
+                  )}
                 </div>
-              ))}
-            </div>
-          )}
+              </>
+            )}
+          </div>
+        )}
 
         {/* 3-stage independent toggles: Tip / Answer / Explanation */}
         <div className="flex flex-wrap items-center gap-2 pt-2">
@@ -340,7 +405,7 @@ export function QuestionCard({
             </button>
           )}
 
-          {currentSection.interactiveMode === 'reveal' && (
+          {currentSection.interactiveMode === 'fill' && (
             <button
               type="button"
               onClick={() => setShowAnswer((v) => !v)}
@@ -391,7 +456,7 @@ export function QuestionCard({
           </div>
         )}
 
-        {showAnswer && currentSection.interactiveMode === 'reveal' && (
+        {showAnswer && currentSection.interactiveMode === 'fill' && (
           <div className="p-4 rounded-r-md border border-[var(--border-ink)] border-l-[3px] border-l-[var(--jade-green)] bg-[var(--bg-subtle)]/40">
             <div className="text-xs font-serif-tc font-bold text-[var(--jade-green)] mb-1.5">
               參考答案

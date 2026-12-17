@@ -1,0 +1,37 @@
+export function normalizeBlankValue(val: string): string {
+  if (!val) return '';
+  // Convert full-width ASCII variants to half-width
+  const half = val.replace(/[\uFF01-\uFF5E]/g, (ch) =>
+    String.fromCharCode(ch.charCodeAt(0) - 0xfee0)
+  );
+  return half
+    .replace(/−/g, '-')
+    .replace(/\s+/g, '')
+    .replace(/^\+/, '')
+    .trim();
+}
+
+export function isBlankCorrect(userInput: string | undefined, expected: string): boolean {
+  const u = normalizeBlankValue(userInput ?? '');
+  const e = normalizeBlankValue(expected);
+  if (!u || !e) return false;
+
+  const uNum = Number(u);
+  const eNum = Number(e);
+  if (u !== '' && e !== '' && Number.isFinite(uNum) && Number.isFinite(eNum)) {
+    return uNum === eNum;
+  }
+
+  return u.toLowerCase() === e.toLowerCase();
+}
+
+export function gradeFillBlanks(
+  userBlanks: string[] | undefined,
+  expectedBlanks: string[]
+): { isAllCorrect: boolean; perBlank: boolean[] } {
+  const perBlank = expectedBlanks.map((exp, idx) => isBlankCorrect(userBlanks?.[idx], exp));
+  return {
+    isAllCorrect: perBlank.length > 0 && perBlank.every(Boolean),
+    perBlank,
+  };
+}

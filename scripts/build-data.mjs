@@ -77,6 +77,127 @@ function parseOptions(optionsText) {
   return options;
 }
 
+function circledLabel(n) {
+  const map = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳';
+  return n >= 1 && n <= map.length ? map[n - 1] : `(${n})`;
+}
+
+/**
+ * Generate a GSAT-style fill-in-the-blank template and expected blank answers
+ * from a non-choice answer string.
+ */
+function buildFillTemplate(rawAnswer) {
+  const blanks = [];
+  const makeBlank = (expected, inMath) => {
+    blanks.push(expected.trim());
+    const tag = circledLabel(blanks.length);
+    return inMath ? `\\boxed{\\text{${tag}}}` : `$\\boxed{\\text{${tag}}}$`;
+  };
+
+  // Strip parenthetical alternative forms e.g. （或 ...） from the template
+  let src = String(rawAnswer || '')
+    .replace(/（或[^）]+）/g, '')
+    .replace(/\(或[^)]+\)/g, '')
+    .trim();
+
+  // Normalize -\frac{A}{B} -> \frac{-A}{B} so negative sign is inside numerator blank
+  src = src.replace(/-\s*\\frac\{([^{}]+)\}\{([^{}]+)\}/g, '\\frac{-$1}{$2}');
+
+  let out = '';
+  const mathRe = /\$(?!\$)((?:\\.|[^$\\])+?)\$/g;
+  let last = 0;
+  let m;
+
+  const processMath = (expr) => {
+    let res = '';
+    let i = 0;
+    while (i < expr.length) {
+      if (expr[i] === '\\') {
+        const cmd = expr.slice(i).match(/^\\[a-zA-Z]+/);
+        if (cmd) {
+          res += cmd[0];
+          i += cmd[0].length;
+          continue;
+        }
+      }
+      // Keep identifier subscripts like x_0, y_0, a_1
+      if (expr[i] === '_' && i > 0 && /[a-zA-Z]/.test(expr[i - 1])) {
+        const sub = expr.slice(i).match(/^_(\d+|\{\d+\})/);
+        if (sub) {
+          res += sub[0];
+          i += sub[0].length;
+          continue;
+        }
+      }
+      // Keep trailing "= 0" in general-form equations like 3x - 4y + 6 = 0
+      const eqZero = expr.slice(i).match(/^=\s*0(?=$|[^.\d])/);
+      if (eqZero && /[a-zA-Z}\]]\s*$/.test(res)) {
+        res += eqZero[0];
+        i += eqZero[0].length;
+        continue;
+      }
+      // Unary minus followed by number
+      const trimmedRes = res.trimEnd();
+      const prevNonSpace = trimmedRes.slice(-1);
+      const isUnaryPos =
+        prevNonSpace === '' ||
+        '=({,<>;:+-'.includes(prevNonSpace) ||
+        /\\(le|ge|ne|approx|pm|mp|to|implies)$/.test(trimmedRes);
+      if (expr[i] === '-' && isUnaryPos) {
+        const numM = expr.slice(i).match(/^-\s*(\d+(?:\.\d+)?)/);
+        if (numM) {
+          res += makeBlank(`-${numM[1]}`, true);
+          i += numM[0].length;
+          continue;
+        }
+      }
+      // Unsigned integer or decimal
+      if (/\d/.test(expr[i])) {
+        const numM = expr.slice(i).match(/^\d+(?:\.\d+)?/);
+        if (numM) {
+          res += makeBlank(numM[0], true);
+          i += numM[0].length;
+          continue;
+        }
+      }
+      res += expr[i];
+      i++;
+    }
+    return `$${res}$`;
+  };
+
+  const processText = (txt) => {
+    // Keep sub-question prefixes like "(1) " at start, newline, or after Chinese semicolon/comma
+    return txt.replace(/(^|\n|[；，]\s*)(\(\d+\))(\s*(?=\$|\S))|(\d+(?:\.\d+)?)/g, (full, pre, sub, sp, num) => {
+      if (sub) return full;
+      return makeBlank(num, false);
+    });
+  };
+
+  while ((m = mathRe.exec(src)) !== null) {
+    if (m.index > last) out += processText(src.slice(last, m.index));
+    out += processMath(m[1]);
+    last = m.index + m[0].length;
+  }
+  if (last < src.length) out += processText(src.slice(last));
+
+  // Fallback for answers without digits
+  if (blanks.length === 0) {
+    if (/\\text\{[甲乙丙丁戊]\}/.test(src)) {
+      out = src.replace(/\\text\{([甲乙丙丁戊])\}/g, (_, ch) => makeBlank(ch, true));
+    } else if (/r_([A-E])/.test(src)) {
+      out = src.replace(/r_([A-E])/g, (_, ch) => `r_{${makeBlank(ch, true)}}`);
+    } else if (/^\$[a-e](\s*[<>]\s*[a-e])+\$$/.test(src.trim())) {
+      out = src.replace(/([a-e])/g, (_, ch) => makeBlank(ch, true));
+    } else {
+      const clean = src.replace(/^\$|\$$/g, '').trim();
+      out = makeBlank(clean, false);
+    }
+  }
+
+  return { fillTemplate: out, fillBlanks: blanks };
+}
+
 /**
  * Parse a single section (原題 / 變體 A / 變體 B) into stem, options, answer, explanation, and interactiveMode.
  */
@@ -110,7 +231,7 @@ function parseSection(sectionBody, questionType) {
 
   const options = parseOptions(rawOptions);
 
-  let interactiveMode = 'reveal';
+  let interactiveMode = 'fill';
   let correctOptions = [];
 
   if (options.length > 0 && /^(\([A-Za-z0-9]+\)[\s、,，]*)+$/.test(answer)) {
@@ -133,6 +254,11 @@ function parseSection(sectionBody, questionType) {
   }
   if (correctOptions.length > 0) {
     result.correctOptions = correctOptions;
+  }
+  if (interactiveMode === 'fill') {
+    const { fillTemplate, fillBlanks } = buildFillTemplate(answer);
+    result.fillTemplate = fillTemplate;
+    result.fillBlanks = fillBlanks;
   }
 
   return result;
@@ -528,6 +654,16 @@ function main() {
     process.exit(1);
   }
 
+  let zeroBlankFillSections = 0;
+  for (const q of questions) {
+    const allSecs = [q.original, ...q.variants];
+    for (const s of allSecs) {
+      if (s.interactiveMode === 'fill' && (!s.fillBlanks || s.fillBlanks.length === 0)) {
+        zeroBlankFillSections++;
+      }
+    }
+  }
+
   // Strict assertions required by spec
   const assertions = [
     ['原題 = 797', questions.length === 797],
@@ -535,6 +671,7 @@ function main() {
     ['題庫 SVG = 206', svgCount === 206],
     ['重點條目 = 64', notes.length === 64],
     ['重點 SVG = 40', noteSvgCount === 40],
+    ['無空格填充題 = 0', zeroBlankFillSections === 0],
     ['解析失敗 = 0', errors.length === 0],
     ['不重複 ID = 797', idSet.size === 797],
   ];

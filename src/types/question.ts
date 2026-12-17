@@ -2,7 +2,7 @@ export type Theme = 'dark' | 'light';
 
 export type QuestionType = '填充' | '單選' | '多選' | '計算';
 
-export type InteractiveMode = 'single' | 'multi' | 'reveal';
+export type InteractiveMode = 'single' | 'multi' | 'fill';
 
 export interface OptionItem {
   label: string;
@@ -16,6 +16,8 @@ export interface QuestionSection {
   explanation: string;
   interactiveMode: InteractiveMode;
   correctOptions?: string[];
+  fillTemplate?: string;
+  fillBlanks?: string[];
 }
 
 export interface VariantSection extends QuestionSection {
@@ -116,8 +118,9 @@ export interface ExamItemRecord {
   chapter: string;
   version: ExamItemVersion;
   userChoice?: string[];
+  userBlanks?: string[];
   userText?: string;
-  grade?: 'correct' | 'wrong' | 'ungraded';
+  grade?: 'correct' | 'wrong';
   corrected?: boolean;
 }
 
