@@ -5,7 +5,7 @@ let notesCache: NotesData | null = null;
 const volumeCache = new Map<number, Map<string, Question>>();
 
 const RETRY_DELAYS_MS = [600, 1500];
-const DATA_VERSION = '3';
+const DATA_VERSION = '4';
 
 async function fetchJsonWithRetry<T>(
   url: string,

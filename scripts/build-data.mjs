@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import yaml from 'js-yaml';
+import katex from 'katex';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -92,7 +93,7 @@ function buildFillTemplate(rawAnswer) {
     blanks.push(expected.trim());
     const idx = blanks.length;
     return inMath
-      ? `\\htmlClass{gsat-blank}{\\text{${idx}}}`
+      ? `{\\htmlClass{gsat-blank}{\\text{${idx}}}}`
       : `$\\htmlClass{gsat-blank}{\\text{${idx}}}$`;
   };
 
@@ -657,11 +658,31 @@ function main() {
   }
 
   let zeroBlankFillSections = 0;
+  let fillTemplateKatexErrors = 0;
   for (const q of questions) {
     const allSecs = [q.original, ...q.variants];
     for (const s of allSecs) {
-      if (s.interactiveMode === 'fill' && (!s.fillBlanks || s.fillBlanks.length === 0)) {
-        zeroBlankFillSections++;
+      if (s.interactiveMode === 'fill') {
+        if (!s.fillBlanks || s.fillBlanks.length === 0) {
+          zeroBlankFillSections++;
+        }
+        const mathRe = /\$(?!\$)((?:\\.|[^$\\\n])+?)\$/g;
+        let m;
+        while ((m = mathRe.exec(s.fillTemplate || '')) !== null) {
+          try {
+            katex.renderToString(m[1].trim(), {
+              displayMode: false,
+              throwOnError: true,
+              strict: false,
+              trust: (ctx) => ctx.command === '\\htmlClass',
+            });
+          } catch (err) {
+            fillTemplateKatexErrors++;
+            if (fillTemplateKatexErrors <= 5) {
+              console.error(`KaTeX error in ${q.id}: ${err.message} | expr: ${m[1]}`);
+            }
+          }
+        }
       }
     }
   }
@@ -674,6 +695,7 @@ function main() {
     ['重點條目 = 64', notes.length === 64],
     ['重點 SVG = 40', noteSvgCount === 40],
     ['無空格填充題 = 0', zeroBlankFillSections === 0],
+    ['填充公式 KaTeX 錯誤 = 0', fillTemplateKatexErrors === 0],
     ['解析失敗 = 0', errors.length === 0],
     ['不重複 ID = 797', idSet.size === 797],
   ];
