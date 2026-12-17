@@ -25,7 +25,7 @@ export function QuestionPage() {
     fetchQuestionById(decodedId)
       .then((q) => {
         if (!cancelled) {
-          if (!q) setError(`找不到題目 ${decodedId}`);
+          if (!q) setError(`查無題目 ${decodedId}`);
           setQuestion(q);
         }
       })
@@ -67,10 +67,10 @@ export function QuestionPage() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
           to="/"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400"
+          className="inline-flex items-center gap-1.5 text-sm font-serif-tc text-[var(--text-muted)] hover:text-[var(--text-ink)] transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>返回題庫列表</span>
+          <span>返回卷目總覽</span>
         </Link>
 
         <div className="flex items-center gap-2">
@@ -78,7 +78,7 @@ export function QuestionPage() {
             type="button"
             disabled={!prevId}
             onClick={() => prevId && goTo(prevId)}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs sm:text-sm disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-card)] text-xs sm:text-sm font-serif-tc disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed hover:bg-[var(--bg-subtle)]"
           >
             <ChevronLeft className="w-4 h-4" />
             上一題
@@ -87,7 +87,7 @@ export function QuestionPage() {
             type="button"
             disabled={!nextId}
             onClick={() => nextId && goTo(nextId)}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs sm:text-sm disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-card)] text-xs sm:text-sm font-serif-tc disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed hover:bg-[var(--bg-subtle)]"
           >
             下一題
             <ChevronRight className="w-4 h-4" />
@@ -96,13 +96,13 @@ export function QuestionPage() {
       </div>
 
       {loading && (
-        <div className="py-16 text-center text-slate-500 dark:text-slate-400">
-          載入題目內容中...
+        <div className="py-16 text-center font-serif-tc text-[var(--text-muted)]">
+          展卷載入題目內容中⋯⋯
         </div>
       )}
 
       {!loading && error && (
-        <div className="p-10 text-center rounded-2xl border border-rose-200 dark:border-rose-900 bg-rose-50/50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400">
+        <div className="classical-frame rounded-md p-10 text-center text-[var(--seal-red)]">
           {error}
         </div>
       )}

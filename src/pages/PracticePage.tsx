@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ChevronRight, Play, RotateCcw, Shuffle } from 'lucide-react';
 import { QuestionCard, type VersionKey } from '../components/QuestionCard';
+import { SealStamp } from '../components/SealStamp';
 import { useApp } from '../context/AppContext';
 import { fetchQuestionById } from '../lib/dataLoader';
 import type { Question, StatusFilter } from '../types/question';
@@ -100,8 +101,8 @@ export function PracticePage() {
 
   if (!indexData) {
     return (
-      <div className="py-16 text-center text-slate-500 dark:text-slate-400">
-        載入題庫索引中...
+      <div className="py-16 text-center font-serif-tc text-[var(--text-muted)]">
+        載入題庫索引中⋯⋯
       </div>
     );
   }
@@ -115,10 +116,10 @@ export function PracticePage() {
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="text-sm font-semibold">
-              模擬練習進度：{currentIndex + 1} / {sessionItems.length}
+            <span className="text-sm font-serif-tc font-semibold">
+              演武進度：{currentIndex + 1} / {sessionItems.length}
             </span>
-            <span className="text-xs px-2 py-0.5 rounded bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300">
+            <span className="text-xs px-2 py-0.5 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-subtle)] text-[var(--mineral-blue)] font-serif-tc">
               {active.version === 'original' ? '原題' : `變體 ${active.version}`}
             </span>
           </div>
@@ -126,16 +127,16 @@ export function PracticePage() {
           <button
             type="button"
             onClick={resetSession}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-xs font-serif-tc text-[var(--text-muted)] hover:text-[var(--text-ink)] cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span>結束練習</span>
           </button>
         </div>
 
-        <div className="h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+        <div className="h-1.5 rounded-full bg-[var(--bg-subtle)] overflow-hidden border border-[var(--border-ink)]/50">
           <div
-            className="h-full bg-indigo-600 transition-all duration-300"
+            className="h-full bg-[var(--seal-red)] transition-all duration-300"
             style={{ width: `${progressPct}%` }}
           />
         </div>
@@ -150,7 +151,7 @@ export function PracticePage() {
               setCurrentIndex((i) => Math.max(0, i - 1));
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-sm disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+            className="px-4 py-2 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-card)] text-sm font-serif-tc disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed hover:bg-[var(--bg-subtle)]"
           >
             上一題
           </button>
@@ -162,7 +163,7 @@ export function PracticePage() {
                 setCurrentIndex((i) => i + 1);
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
-              className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-5 py-2 rounded-sm bg-[var(--mineral-blue)] hover:opacity-90 text-[#faf7f0] text-sm font-serif-tc font-medium cursor-pointer"
             >
               <span>下一題</span>
               <ChevronRight className="w-4 h-4" />
@@ -171,9 +172,9 @@ export function PracticePage() {
             <button
               type="button"
               onClick={() => setFinished(true)}
-              className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium cursor-pointer"
+              className="px-5 py-2 rounded-sm bg-[var(--jade-green)] hover:opacity-90 text-[#faf7f0] text-sm font-serif-tc font-medium cursor-pointer"
             >
-              完成本次練習
+              完成本次演武
             </button>
           )}
         </div>
@@ -184,19 +185,19 @@ export function PracticePage() {
   // Finished Summary
   if (sessionItems && finished) {
     return (
-      <div className="max-w-xl mx-auto p-8 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-center space-y-5">
-        <div className="w-14 h-14 rounded-2xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
-          <Shuffle className="w-7 h-7" />
+      <div className="max-w-xl mx-auto classical-frame rounded-md p-8 text-center space-y-5">
+        <div className="flex justify-center">
+          <SealStamp text="功成" size="lg" variant="outline" />
         </div>
-        <h2 className="text-xl font-bold">本次模擬練習完成！</h2>
-        <p className="text-sm text-slate-600 dark:text-slate-400">
-          已完成 {sessionItems.length} 題練習。你可以重新抽題，或前往「學習統計」檢視整體進度。
+        <h2 className="text-xl font-serif-tc font-bold tracking-wide">本次演武模擬練習完成！</h2>
+        <p className="text-sm text-[var(--text-muted)] leading-relaxed">
+          已完成 {sessionItems.length} 題練習。你可以再抽一組題目，或前往「修習統計」檢視整體進度。
         </p>
         <div className="flex flex-wrap justify-center gap-3 pt-2">
           <button
             type="button"
             onClick={startSession}
-            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-sm bg-[var(--seal-red)] hover:opacity-90 text-[#faf7f0] text-sm font-serif-tc font-medium cursor-pointer"
           >
             <Shuffle className="w-4 h-4" />
             <span>再抽一組</span>
@@ -204,7 +205,7 @@ export function PracticePage() {
           <button
             type="button"
             onClick={resetSession}
-            className="px-5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+            className="px-5 py-2.5 rounded-sm border border-[var(--border-ink)] text-sm font-serif-tc hover:bg-[var(--bg-subtle)] cursor-pointer"
           >
             返回設定
           </button>
@@ -215,17 +216,22 @@ export function PracticePage() {
 
   // Setup Form
   return (
-    <div className="max-w-3xl mx-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-6">
-      <div>
-        <h1 className="text-xl font-bold mb-1">隨機抽題 / 模擬練習</h1>
-        <p className="text-sm text-slate-500 dark:text-slate-400">
-          自選冊別、章節與題數，並可選擇是否將變體 A / B 納入隨機抽題池。
-        </p>
+    <div className="max-w-3xl mx-auto classical-frame rounded-md p-6 sm:p-8 space-y-6">
+      <div className="border-b border-[var(--border-ink)] pb-4 flex items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-serif-tc font-bold tracking-wider mb-1">
+            隨機抽題 · 演武模擬練習
+          </h1>
+          <p className="text-xs sm:text-sm text-[var(--text-muted)]">
+            自選冊別、章節與題數，並可選擇是否將變體 A / B 納入隨機抽題池。
+          </p>
+        </div>
+        <SealStamp text="演武" size="md" variant="outline" />
       </div>
 
       {/* Volumes */}
       <div className="space-y-2">
-        <label className="block text-sm font-semibold">1. 選擇冊別</label>
+        <label className="block text-sm font-serif-tc font-semibold">一、選擇冊別</label>
         <div className="flex flex-wrap gap-2">
           {indexData.volumes.map((v) => {
             const active = selectedVolumes.includes(v);
@@ -234,10 +240,10 @@ export function PracticePage() {
                 key={v}
                 type="button"
                 onClick={() => toggleVolume(v)}
-                className={`px-4 py-2 rounded-xl text-sm font-medium border transition-colors cursor-pointer ${
+                className={`px-4 py-2 rounded-sm text-sm font-serif-tc border transition-colors cursor-pointer ${
                   active
-                    ? 'bg-indigo-600 text-white border-indigo-600'
-                    : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                    ? 'bg-[var(--mineral-blue)] text-[#faf7f0] border-[var(--mineral-blue)]'
+                    : 'border-[var(--border-ink)] text-[var(--text-muted)] hover:text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]'
                 }`}
               >
                 第 {v} 冊
@@ -250,12 +256,14 @@ export function PracticePage() {
       {/* Chapters */}
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <label className="block text-sm font-semibold">2. 選擇章節（不選代表全部）</label>
+          <label className="block text-sm font-serif-tc font-semibold">
+            二、選擇章節（未選代表全收）
+          </label>
           {selectedChapters.length > 0 && (
             <button
               type="button"
               onClick={() => setSelectedChapters([])}
-              className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+              className="text-xs font-serif-tc text-[var(--seal-red)] hover:underline cursor-pointer"
             >
               清除章節篩選
             </button>
@@ -269,10 +277,10 @@ export function PracticePage() {
                 key={ch}
                 type="button"
                 onClick={() => toggleChapter(ch)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+                className={`px-3 py-1.5 rounded-sm text-xs font-serif-tc border transition-colors cursor-pointer ${
                   active
-                    ? 'bg-sky-600 text-white border-sky-600'
-                    : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+                    ? 'bg-[var(--mineral-blue)] text-[#faf7f0] border-[var(--mineral-blue)]'
+                    : 'border-[var(--border-ink)] text-[var(--text-muted)] hover:text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]'
                 }`}
               >
                 {ch}
@@ -285,17 +293,17 @@ export function PracticePage() {
       {/* Count & Pool */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <label className="block text-sm font-semibold mb-2">3. 抽題數量</label>
+          <label className="block text-sm font-serif-tc font-semibold mb-2">三、抽題數量</label>
           <div className="flex items-center gap-2">
             {[5, 10, 15, 20].map((n) => (
               <button
                 key={n}
                 type="button"
                 onClick={() => setCount(n)}
-                className={`px-3 py-2 rounded-lg text-sm font-medium border cursor-pointer ${
+                className={`px-3 py-2 rounded-sm text-sm font-serif-tc border cursor-pointer ${
                   count === n
-                    ? 'bg-indigo-600 text-white border-indigo-600'
-                    : 'border-slate-200 dark:border-slate-700'
+                    ? 'bg-[var(--mineral-blue)] text-[#faf7f0] border-[var(--mineral-blue)]'
+                    : 'border-[var(--border-ink)] text-[var(--text-muted)] hover:text-[var(--text-ink)]'
                 }`}
               >
                 {n} 題
@@ -305,16 +313,16 @@ export function PracticePage() {
         </div>
 
         <div>
-          <label className="block text-sm font-semibold mb-2">4. 題庫範圍</label>
+          <label className="block text-sm font-serif-tc font-semibold mb-2">四、題庫範圍</label>
           <select
             value={statusPool}
             onChange={(e) => setStatusPool(e.target.value as StatusFilter)}
-            className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"
+            className="w-full px-3 py-2 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-subtle)]/60 text-sm text-[var(--text-ink)]"
           >
             <option value="all">全部題目</option>
             <option value="unseen">僅未做題目</option>
             <option value="wrong">僅錯題本</option>
-            <option value="bookmarked">僅已收藏</option>
+            <option value="bookmarked">僅已珍藏</option>
           </select>
         </div>
       </div>
@@ -325,24 +333,26 @@ export function PracticePage() {
           type="checkbox"
           checked={includeVariants}
           onChange={(e) => setIncludeVariants(e.target.checked)}
-          className="w-4 h-4 rounded accent-indigo-600"
+          className="w-4 h-4 rounded-xs accent-[var(--seal-red)]"
         />
-        <span className="text-sm font-medium">將變體 A / 變體 B 納入隨機抽題池</span>
+        <span className="text-sm font-serif-tc font-medium">
+          將變體 A / 變體 B 納入隨機抽題池
+        </span>
       </label>
 
       {/* Start */}
-      <div className="pt-2 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 dark:border-slate-800">
-        <span className="text-sm text-slate-500 dark:text-slate-400">
-          目前符合題池：<strong>{candidateItems.length}</strong> 題
+      <div className="pt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-ink)]">
+        <span className="text-sm text-[var(--text-muted)]">
+          目前符合題池：<strong className="text-[var(--text-ink)]">{candidateItems.length}</strong> 題
         </span>
         <button
           type="button"
           disabled={candidateItems.length === 0 || loading}
           onClick={startSession}
-          className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white text-sm font-semibold transition-colors cursor-pointer disabled:cursor-not-allowed"
+          className="inline-flex items-center gap-2 px-6 py-2.5 rounded-sm bg-[var(--seal-red)] hover:opacity-90 disabled:opacity-40 text-[#faf7f0] text-sm font-serif-tc font-semibold transition-opacity cursor-pointer disabled:cursor-not-allowed"
         >
           <Play className="w-4 h-4" />
-          <span>{loading ? '抽題載入中...' : '開始模擬練習'}</span>
+          <span>{loading ? '抽題載入中⋯⋯' : '開始演武練習'}</span>
         </button>
       </div>
     </div>

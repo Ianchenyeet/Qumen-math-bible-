@@ -77,11 +77,11 @@ function renderLatexAndMarkdown(raw: string): string {
   // 7. Restore SVGs with dark/light color inheritance container
   html = html.replace(/<p>\s*@@SVG_(\d+)@@\s*<\/p>/g, (_, idxStr: string) => {
     const svg = svgs[Number(idxStr)] ?? '';
-    return `<div class="svg-container my-4 flex justify-center text-slate-900 dark:text-slate-100">${svg}</div>`;
+    return `<div class="svg-container my-4 flex justify-center text-[var(--text-ink)]">${svg}</div>`;
   });
   html = html.replace(/@@SVG_(\d+)@@/g, (_, idxStr: string) => {
     const svg = svgs[Number(idxStr)] ?? '';
-    return `<div class="svg-container my-4 flex justify-center text-slate-900 dark:text-slate-100">${svg}</div>`;
+    return `<div class="svg-container my-4 flex justify-center text-[var(--text-ink)]">${svg}</div>`;
   });
 
   return html;
@@ -92,7 +92,7 @@ export function MathContent({ content, className = '' }: MathContentProps) {
 
   return (
     <div
-      className={`math-content text-slate-800 dark:text-slate-200 ${className}`}
+      className={`math-content text-[var(--text-ink)] ${className}`}
       dangerouslySetInnerHTML={{ __html: html }}
     />
   );

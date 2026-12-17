@@ -14,6 +14,7 @@ import {
 import { useApp } from '../context/AppContext';
 import type { Question, QuestionSection } from '../types/question';
 import { MathContent } from './MathContent';
+import { SealStamp } from './SealStamp';
 
 export type VersionKey = 'original' | 'A' | 'B';
 
@@ -39,7 +40,6 @@ export function QuestionCard({
   const [showAnswer, setShowAnswer] = useState(false);
   const [showExplanation, setShowExplanation] = useState(false);
 
-  // Reset interactive state when switching question or version
   useEffect(() => {
     setActiveVersion(initialVersion);
   }, [question.id, initialVersion]);
@@ -113,54 +113,52 @@ export function QuestionCard({
   }, [submitted, currentSection.correctOptions, selectedOptions]);
 
   return (
-    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
-      {/* Header metadata */}
-      <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/90 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-mono text-sm font-bold px-2.5 py-0.5 rounded-md bg-indigo-600 text-white">
-            {question.id}
-          </span>
-          <span className="text-xs font-medium px-2.5 py-0.5 rounded-md bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+    <article className="classical-frame rounded-md overflow-hidden">
+      {/* Header metadata bar */}
+      <div className="px-5 py-3.5 border-b border-[var(--border-ink)] bg-[var(--bg-subtle)]/50 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <SealStamp text={question.id} size="sm" variant="solid" className="font-mono tracking-normal" />
+          <span className="font-serif-tc text-[var(--text-ink)] font-medium">
             第 {question.volume} 冊
           </span>
-          <span className="text-xs font-medium px-2.5 py-0.5 rounded-md bg-sky-100 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800/60">
+          <span className="text-[var(--border-ink)]">｜</span>
+          <span className="font-serif-tc text-[var(--mineral-blue)] font-semibold">
             {question.chapter}
           </span>
-          <span className="text-xs font-medium px-2.5 py-0.5 rounded-md bg-violet-100 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800/60">
+          <span className="text-[var(--border-ink)]">｜</span>
+          <span className="px-2 py-0.5 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-card)] text-[var(--text-muted)]">
             {question.questionType}
           </span>
           {question.category && (
-            <span className="text-xs px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
-              {question.category}
-            </span>
+            <span className="text-[var(--text-muted)]">{question.category}</span>
           )}
         </div>
 
         <div className="flex items-center gap-1" title={`難度 ${question.difficulty} / 5`}>
-          <span className="text-xs text-slate-500 dark:text-slate-400 mr-1">難度</span>
+          <span className="text-xs text-[var(--text-muted)] mr-1 font-serif-tc">難度</span>
           {[1, 2, 3, 4, 5].map((n) => (
             <Star
               key={n}
               className={`w-3.5 h-3.5 ${
                 n <= question.difficulty
-                  ? 'fill-amber-400 text-amber-400'
-                  : 'text-slate-300 dark:text-slate-700'
+                  ? 'fill-[var(--gold-ochre)] text-[var(--gold-ochre)]'
+                  : 'text-[var(--border-ink)]'
               }`}
             />
           ))}
         </div>
       </div>
 
-      {/* Version Switcher */}
-      <div className="px-5 py-3 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/40 dark:bg-slate-950/30">
-        <div className="flex flex-wrap items-center gap-1.5">
+      {/* Classical Version Switcher */}
+      <div className="px-5 border-b border-[var(--border-ink)] flex flex-wrap items-center justify-between gap-2 bg-[var(--bg-card)]">
+        <div className="flex flex-wrap items-center gap-1">
           <button
             type="button"
             onClick={() => setActiveVersion('original')}
-            className={`px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors cursor-pointer ${
+            className={`px-3.5 py-2.5 text-xs sm:text-sm font-serif-tc border-b-2 transition-colors cursor-pointer ${
               activeVersion === 'original'
-                ? 'bg-indigo-600 text-white shadow-sm'
-                : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                ? 'border-[var(--seal-red)] text-[var(--text-ink)] font-bold'
+                : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-ink)]'
             }`}
           >
             原題
@@ -170,10 +168,10 @@ export function QuestionCard({
               key={v.key}
               type="button"
               onClick={() => setActiveVersion(v.key)}
-              className={`px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors cursor-pointer ${
+              className={`px-3.5 py-2.5 text-xs sm:text-sm font-serif-tc border-b-2 transition-colors cursor-pointer ${
                 activeVersion === v.key
-                  ? 'bg-indigo-600 text-white shadow-sm'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                  ? 'border-[var(--seal-red)] text-[var(--text-ink)] font-bold'
+                  : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-ink)]'
               }`}
             >
               變體 {v.key}
@@ -184,18 +182,20 @@ export function QuestionCard({
         <button
           type="button"
           onClick={handleRandomVersion}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 my-1.5 rounded-sm text-xs border border-[var(--border-ink)] text-[var(--text-muted)] hover:text-[var(--text-ink)] hover:bg-[var(--bg-subtle)] transition-colors cursor-pointer"
         >
           <Dices className="w-3.5 h-3.5" />
-          <span>隨機切換變體</span>
+          <span className="font-serif-tc">隨機換題</span>
         </button>
       </div>
 
       {/* Main Content */}
-      <div className="p-5 sm:p-6 space-y-5">
+      <div className="p-5 sm:p-7 space-y-5">
         {activeVariantObj && (
-          <div className="text-xs font-medium text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-900/60 px-3 py-1.5 rounded-lg inline-block">
-            變體 {activeVariantObj.key}：{activeVariantObj.title}
+          <div className="inline-flex items-center gap-2 text-xs font-serif-tc text-[var(--mineral-blue)] border-l-2 border-[var(--mineral-blue)] pl-2.5 py-0.5 bg-[var(--bg-subtle)]/50 pr-3 rounded-r-sm">
+            <span>變體 {activeVariantObj.key}</span>
+            <span>·</span>
+            <span>{activeVariantObj.title}</span>
           </div>
         )}
 
@@ -209,10 +209,10 @@ export function QuestionCard({
           currentSection.interactiveMode === 'multi') &&
           currentSection.options && (
             <div className="space-y-3 pt-1">
-              <div className="text-xs text-slate-500 dark:text-slate-400">
+              <div className="text-xs text-[var(--text-muted)] font-serif-tc">
                 {currentSection.interactiveMode === 'multi'
-                  ? '多選題：請點選所有正確選項後按下「檢查答案」'
-                  : '單選題：請點選一個選項後按下「檢查答案」'}
+                  ? '多選題：請點選所有正確選項後按下「核對答案」'
+                  : '單選題：請點選一個選項後按下「核對答案」'}
               </div>
 
               <div className="space-y-2.5">
@@ -221,21 +221,21 @@ export function QuestionCard({
                   const isCorrectOpt = (currentSection.correctOptions ?? []).includes(opt.label);
 
                   let cardStyle =
-                    'border-slate-200 dark:border-slate-700/80 hover:border-indigo-400 dark:hover:border-indigo-500 bg-slate-50/50 dark:bg-slate-800/40';
+                    'border-[var(--border-ink)] bg-[var(--bg-subtle)]/35 hover:border-[var(--mineral-blue)]';
                   if (submitted) {
                     if (isCorrectOpt && isSelected) {
                       cardStyle =
-                        'border-emerald-500 bg-emerald-50/80 dark:bg-emerald-950/40 dark:border-emerald-500';
+                        'border-[var(--jade-green)] bg-[var(--jade-green)]/12';
                     } else if (isCorrectOpt && !isSelected) {
                       cardStyle =
-                        'border-amber-500 bg-amber-50/70 dark:bg-amber-950/30 dark:border-amber-500';
+                        'border-[var(--gold-ochre)] bg-[var(--gold-ochre)]/12';
                     } else if (!isCorrectOpt && isSelected) {
                       cardStyle =
-                        'border-rose-500 bg-rose-50/80 dark:bg-rose-950/40 dark:border-rose-500';
+                        'border-[var(--seal-red)] bg-[var(--seal-red)]/12';
                     }
                   } else if (isSelected) {
                     cardStyle =
-                      'border-indigo-600 bg-indigo-50/80 dark:bg-indigo-950/50 dark:border-indigo-400 ring-1 ring-indigo-500/30';
+                      'border-[var(--mineral-blue)] bg-[var(--mineral-blue)]/12 ring-1 ring-[var(--mineral-blue)]/30';
                   }
 
                   return (
@@ -244,13 +244,13 @@ export function QuestionCard({
                       type="button"
                       disabled={submitted}
                       onClick={() => handleOptionToggle(opt.label)}
-                      className={`w-full text-left flex items-start gap-3 p-3.5 rounded-xl border transition-all cursor-pointer disabled:cursor-default ${cardStyle}`}
+                      className={`w-full text-left flex items-start gap-3 p-3.5 rounded-md border transition-all cursor-pointer disabled:cursor-default ${cardStyle}`}
                     >
                       <span
-                        className={`shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold border ${
+                        className={`shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-xs font-serif-tc font-bold border ${
                           isSelected
-                            ? 'bg-indigo-600 text-white border-indigo-600'
-                            : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-600'
+                            ? 'bg-[var(--mineral-blue)] text-[#faf7f0] border-[var(--mineral-blue)]'
+                            : 'bg-[var(--bg-card)] text-[var(--text-ink)] border-[var(--border-ink)]'
                         }`}
                       >
                         {opt.label}
@@ -269,17 +269,17 @@ export function QuestionCard({
                     type="button"
                     disabled={selectedOptions.length === 0}
                     onClick={handleCheckChoice}
-                    className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-medium transition-colors cursor-pointer"
+                    className="px-4 py-2 rounded-sm bg-[var(--mineral-blue)] hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed text-[#faf7f0] text-sm font-serif-tc font-medium transition-opacity cursor-pointer"
                   >
-                    檢查答案
+                    核對答案
                   </button>
                 ) : (
                   <>
                     <div
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold ${
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-sm font-semibold border ${
                         isChoiceCorrect
-                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                          : 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
+                          ? 'border-[var(--jade-green)]/40 bg-[var(--jade-green)]/12 text-[var(--jade-green)]'
+                          : 'border-[var(--seal-red)]/40 bg-[var(--seal-red)]/12 text-[var(--seal-red)]'
                       }`}
                     >
                       {isChoiceCorrect ? '答對了！' : `答錯了，正確答案：${currentSection.answer}`}
@@ -287,7 +287,7 @@ export function QuestionCard({
                     <button
                       type="button"
                       onClick={handleResetChoice}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-sm text-xs font-medium border border-[var(--border-ink)] text-[var(--text-muted)] hover:text-[var(--text-ink)] hover:bg-[var(--bg-subtle)] cursor-pointer"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
                       <span>重作</span>
@@ -298,7 +298,7 @@ export function QuestionCard({
             </div>
           )}
 
-        {/* Read-only options when interactiveMode === 'reveal' (e.g. V2-189) */}
+        {/* Read-only options when interactiveMode === 'reveal' */}
         {currentSection.interactiveMode === 'reveal' &&
           currentSection.options &&
           currentSection.options.length > 0 && (
@@ -306,9 +306,9 @@ export function QuestionCard({
               {currentSection.options.map((opt) => (
                 <div
                   key={opt.label}
-                  className="flex items-start gap-3 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/30"
+                  className="flex items-start gap-3 p-3.5 rounded-md border border-[var(--border-ink)] bg-[var(--bg-subtle)]/35"
                 >
-                  <span className="shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200">
+                  <span className="shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-xs font-serif-tc font-bold border border-[var(--border-ink)] bg-[var(--bg-card)] text-[var(--text-ink)]">
                     {opt.label}
                   </span>
                   <div className="flex-1 min-w-0 pt-0.5">
@@ -325,14 +325,14 @@ export function QuestionCard({
             <button
               type="button"
               onClick={() => setShowTip((v) => !v)}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-medium border transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-sm text-sm font-serif-tc border transition-colors cursor-pointer ${
                 showTip
-                  ? 'bg-amber-50 border-amber-300 text-amber-800 dark:bg-amber-950/50 dark:border-amber-700 dark:text-amber-300'
-                  : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  ? 'border-[var(--gold-ochre)] bg-[var(--gold-ochre)]/14 text-[var(--gold-ochre)] font-semibold'
+                  : 'border-[var(--border-ink)] text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]'
               }`}
             >
               <Lightbulb className="w-4 h-4" />
-              <span>{showTip ? '隱藏提示' : '顯示提示'}</span>
+              <span>{showTip ? '收合提示' : '師門點撥'}</span>
               {showTip ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
             </button>
           )}
@@ -341,10 +341,10 @@ export function QuestionCard({
             <button
               type="button"
               onClick={() => setShowAnswer((v) => !v)}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-medium border transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-sm text-sm font-serif-tc border transition-colors cursor-pointer ${
                 showAnswer
-                  ? 'bg-emerald-50 border-emerald-300 text-emerald-800 dark:bg-emerald-950/50 dark:border-emerald-700 dark:text-emerald-300'
-                  : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  ? 'border-[var(--jade-green)] bg-[var(--jade-green)]/14 text-[var(--jade-green)] font-semibold'
+                  : 'border-[var(--border-ink)] text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]'
               }`}
             >
               <Eye className="w-4 h-4" />
@@ -361,13 +361,13 @@ export function QuestionCard({
             <button
               type="button"
               onClick={() => setShowExplanation((v) => !v)}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-medium border transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-sm text-sm font-serif-tc border transition-colors cursor-pointer ${
                 showExplanation
-                  ? 'bg-indigo-50 border-indigo-300 text-indigo-800 dark:bg-indigo-950/50 dark:border-indigo-700 dark:text-indigo-300'
-                  : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  ? 'border-[var(--mineral-blue)] bg-[var(--mineral-blue)]/14 text-[var(--mineral-blue)] font-semibold'
+                  : 'border-[var(--border-ink)] text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]'
               }`}
             >
-              <span>{showExplanation ? '隱藏完整解析' : '顯示完整解析'}</span>
+              <span>{showExplanation ? '收合解析' : '詳解推演'}</span>
               {showExplanation ? (
                 <ChevronUp className="w-3.5 h-3.5" />
               ) : (
@@ -379,18 +379,18 @@ export function QuestionCard({
 
         {/* Collapsible Panels */}
         {showTip && question.teacherTip && (
-          <div className="p-4 rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/70 dark:bg-amber-950/30">
-            <div className="text-xs font-bold text-amber-700 dark:text-amber-400 mb-1.5 flex items-center gap-1.5">
+          <div className="p-4 rounded-r-md border border-[var(--border-ink)] border-l-[3px] border-l-[var(--gold-ochre)] bg-[var(--bg-subtle)]/40">
+            <div className="text-xs font-serif-tc font-bold text-[var(--gold-ochre)] mb-1.5 flex items-center gap-1.5">
               <Lightbulb className="w-3.5 h-3.5" />
-              解題提示
+              師門點撥
             </div>
             <MathContent content={question.teacherTip} className="text-sm" />
           </div>
         )}
 
         {showAnswer && currentSection.interactiveMode === 'reveal' && (
-          <div className="p-4 rounded-xl border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/70 dark:bg-emerald-950/30">
-            <div className="text-xs font-bold text-emerald-700 dark:text-emerald-400 mb-1.5">
+          <div className="p-4 rounded-r-md border border-[var(--border-ink)] border-l-[3px] border-l-[var(--jade-green)] bg-[var(--bg-subtle)]/40">
+            <div className="text-xs font-serif-tc font-bold text-[var(--jade-green)] mb-1.5">
               參考答案
             </div>
             <MathContent content={currentSection.answer} />
@@ -398,9 +398,9 @@ export function QuestionCard({
         )}
 
         {showExplanation && currentSection.explanation && (
-          <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/50">
-            <div className="text-xs font-bold text-indigo-600 dark:text-indigo-400 mb-2">
-              完整解析
+          <div className="p-4 sm:p-5 rounded-r-md border border-[var(--border-ink)] border-l-[3px] border-l-[var(--mineral-blue)] bg-[var(--bg-subtle)]/40">
+            <div className="text-xs font-serif-tc font-bold text-[var(--mineral-blue)] mb-2">
+              詳解推演
             </div>
             <MathContent content={currentSection.explanation} className="text-sm sm:text-base" />
           </div>
@@ -409,13 +409,13 @@ export function QuestionCard({
         {/* Topics tags */}
         {question.topics.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5 pt-2">
-            <span className="text-xs text-slate-400 dark:text-slate-500 mr-1">考點：</span>
+            <span className="text-xs font-serif-tc text-[var(--text-muted)] mr-1">考點：</span>
             {question.topics.map((t) => (
               <span
                 key={t}
-                className="text-xs px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
+                className="text-xs px-2 py-0.5 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-subtle)]/50 text-[var(--text-muted)]"
               >
-                #{t}
+                {t}
               </span>
             ))}
           </div>
@@ -423,14 +423,14 @@ export function QuestionCard({
       </div>
 
       {/* Footer Status Actions */}
-      <div className="px-5 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/80 flex flex-wrap items-center gap-2">
+      <div className="px-5 py-3.5 border-t border-[var(--border-ink)] bg-[var(--bg-subtle)]/40 flex flex-wrap items-center gap-2">
         <button
           type="button"
           onClick={() => toggleQuestionFlag(question.id, 'mastered')}
-          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-xs font-serif-tc border transition-colors cursor-pointer ${
             status.mastered
-              ? 'bg-emerald-600 text-white border-emerald-600'
-              : 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+              ? 'bg-[var(--jade-green)] text-[#faf7f0] border-[var(--jade-green)]'
+              : 'border-[var(--border-ink)] text-[var(--text-muted)] hover:text-[var(--text-ink)] hover:bg-[var(--bg-card)]'
           }`}
         >
           <CheckCircle2 className="w-3.5 h-3.5" />
@@ -440,29 +440,29 @@ export function QuestionCard({
         <button
           type="button"
           onClick={() => toggleQuestionFlag(question.id, 'wrong')}
-          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-xs font-serif-tc border transition-colors cursor-pointer ${
             status.wrong
-              ? 'bg-rose-600 text-white border-rose-600'
-              : 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+              ? 'bg-[var(--seal-red)] text-[#faf7f0] border-[var(--seal-red)]'
+              : 'border-[var(--border-ink)] text-[var(--text-muted)] hover:text-[var(--text-ink)] hover:bg-[var(--bg-card)]'
           }`}
         >
           <AlertCircle className="w-3.5 h-3.5" />
-          <span>{status.wrong ? '在錯題本中' : '加入錯題本'}</span>
+          <span>{status.wrong ? '已入錯題本' : '收入錯題本'}</span>
         </button>
 
         <button
           type="button"
           onClick={() => toggleQuestionFlag(question.id, 'bookmarked')}
-          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-xs font-serif-tc border transition-colors cursor-pointer ${
             status.bookmarked
-              ? 'bg-amber-500 text-white border-amber-500'
-              : 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+              ? 'bg-[var(--gold-ochre)] text-[#faf7f0] border-[var(--gold-ochre)]'
+              : 'border-[var(--border-ink)] text-[var(--text-muted)] hover:text-[var(--text-ink)] hover:bg-[var(--bg-card)]'
           }`}
         >
           <Bookmark className="w-3.5 h-3.5" />
-          <span>{status.bookmarked ? '已收藏' : '收藏'}</span>
+          <span>{status.bookmarked ? '已珍藏' : '珍藏書籤'}</span>
         </button>
       </div>
-    </div>
+    </article>
   );
 }

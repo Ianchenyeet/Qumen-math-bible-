@@ -10,8 +10,11 @@ import {
   Image as ImageIcon,
   RotateCcw,
   Search,
+  Shuffle,
   Star,
 } from 'lucide-react';
+import { HeroInkBanner } from '../components/InkLandscape';
+import { SealStamp } from '../components/SealStamp';
 import { useApp } from '../context/AppContext';
 import type { StatusFilter } from '../types/question';
 
@@ -109,26 +112,64 @@ export function BrowsePage() {
 
   if (indexLoading) {
     return (
-      <div className="py-16 text-center text-slate-500 dark:text-slate-400">
-        載入題庫索引中...
+      <div className="py-16 text-center font-serif-tc text-[var(--text-muted)]">
+        展卷載入題庫索引中⋯⋯
       </div>
     );
   }
 
   if (indexError || !indexData) {
     return (
-      <div className="py-16 text-center text-rose-500">
+      <div className="py-16 text-center text-[var(--seal-red)]">
         {indexError ?? '無法載入題庫資料'}
       </div>
     );
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
+      {/* Classical Ink-Wash Landscape Hero Banner */}
+      <section className="relative overflow-hidden classical-frame rounded-md px-6 py-7 sm:px-8 sm:py-9">
+        <HeroInkBanner />
+        <div className="relative z-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div className="space-y-2.5 max-w-2xl">
+            <div className="flex items-center gap-2.5">
+              <SealStamp text="秘笈" size="sm" variant="outline" />
+              <span className="text-xs font-serif-tc tracking-[0.2em] text-[var(--text-muted)]">
+                瞿基德老師授權公開 · 高中數學精選題庫
+              </span>
+            </div>
+            <h1 className="font-serif-tc text-2xl sm:text-3xl font-bold tracking-wider text-[var(--text-ink)]">
+              《瞿門秘笈》卷目總覽
+            </h1>
+            <p className="text-xs sm:text-sm text-[var(--text-muted)] leading-relaxed">
+              第一至三冊共收錄{' '}
+              <strong className="text-[var(--text-ink)] font-semibold">
+                {indexData.stats.originalCount}
+              </strong>{' '}
+              題原題、
+              <strong className="text-[var(--text-ink)] font-semibold">
+                {indexData.stats.variantCount}
+              </strong>{' '}
+              題變體（總計 {indexData.stats.totalCount} 題），含{' '}
+              {indexData.stats.svgCount} 幅幾何矢量圖形。
+            </p>
+          </div>
+
+          <Link
+            to="/practice"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-sm bg-[var(--seal-red)] hover:opacity-90 text-[#faf7f0] text-sm font-serif-tc tracking-wider transition-opacity shrink-0 shadow-xs"
+          >
+            <Shuffle className="w-4 h-4" />
+            <span>開始演武抽題</span>
+          </Link>
+        </div>
+      </section>
+
       {/* Search & Filter Toggle */}
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={query}
@@ -136,33 +177,33 @@ export function BrowsePage() {
               setQuery(e.target.value);
               setPage(1);
             }}
-            placeholder="搜尋題號（如 122a、V2-189）、題幹、考點或關鍵字..."
-            className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+            placeholder="檢索題號（如 122a、V2-189）、題幹、考點或關鍵字⋯⋯"
+            className="w-full pl-10 pr-4 py-2.5 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-card)] text-sm text-[var(--text-ink)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--mineral-blue)]"
           />
         </div>
 
         <button
           type="button"
           onClick={() => setShowFilters((v) => !v)}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-card)] text-sm font-serif-tc text-[var(--text-ink)] hover:bg-[var(--bg-subtle)] cursor-pointer transition-colors"
         >
-          <Filter className="w-4 h-4" />
-          <span>{showFilters ? '收合篩選' : '展開篩選'}</span>
+          <Filter className="w-4 h-4 text-[var(--text-muted)]" />
+          <span>{showFilters ? '收合卷目篩選' : '展開卷目篩選'}</span>
         </button>
       </div>
 
       {/* Filter Panel */}
       {showFilters && (
-        <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-3">
+        <div className="classical-frame rounded-md p-4 sm:p-5 space-y-3.5">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
+              <label className="block text-xs font-serif-tc text-[var(--text-muted)] mb-1">
                 冊別
               </label>
               <select
                 value={volumeFilter}
                 onChange={(e) => handleVolumeChange(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"
+                className="w-full px-3 py-2 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-subtle)]/60 text-sm text-[var(--text-ink)]"
               >
                 <option value="all">全部冊別</option>
                 {indexData.volumes.map((v) => (
@@ -174,7 +215,7 @@ export function BrowsePage() {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
+              <label className="block text-xs font-serif-tc text-[var(--text-muted)] mb-1">
                 章節（動態）
               </label>
               <select
@@ -183,7 +224,7 @@ export function BrowsePage() {
                   setChapterFilter(e.target.value);
                   setPage(1);
                 }}
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"
+                className="w-full px-3 py-2 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-subtle)]/60 text-sm text-[var(--text-ink)]"
               >
                 <option value="all">全部章節</option>
                 {availableChapters.map((ch) => (
@@ -195,7 +236,7 @@ export function BrowsePage() {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
+              <label className="block text-xs font-serif-tc text-[var(--text-muted)] mb-1">
                 題型
               </label>
               <select
@@ -204,7 +245,7 @@ export function BrowsePage() {
                   setTypeFilter(e.target.value);
                   setPage(1);
                 }}
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"
+                className="w-full px-3 py-2 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-subtle)]/60 text-sm text-[var(--text-ink)]"
               >
                 <option value="all">全部題型</option>
                 {indexData.questionTypes.map((qt) => (
@@ -216,7 +257,7 @@ export function BrowsePage() {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
+              <label className="block text-xs font-serif-tc text-[var(--text-muted)] mb-1">
                 難度
               </label>
               <select
@@ -225,7 +266,7 @@ export function BrowsePage() {
                   setDifficultyFilter(e.target.value);
                   setPage(1);
                 }}
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"
+                className="w-full px-3 py-2 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-subtle)]/60 text-sm text-[var(--text-ink)]"
               >
                 <option value="all">全部難度</option>
                 {[1, 2, 3, 4, 5].map((d) => (
@@ -237,8 +278,8 @@ export function BrowsePage() {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
-                學習狀態
+              <label className="block text-xs font-serif-tc text-[var(--text-muted)] mb-1">
+                修習狀態
               </label>
               <select
                 value={statusFilter}
@@ -246,84 +287,98 @@ export function BrowsePage() {
                   setStatusFilter(e.target.value as StatusFilter);
                   setPage(1);
                 }}
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"
+                className="w-full px-3 py-2 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-subtle)]/60 text-sm text-[var(--text-ink)]"
               >
                 <option value="all">全部狀態</option>
                 <option value="unseen">未做</option>
                 <option value="mastered">已熟練</option>
                 <option value="wrong">錯題本</option>
-                <option value="bookmarked">已收藏</option>
+                <option value="bookmarked">已珍藏</option>
               </select>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-slate-500 dark:text-slate-400">
-            <span>
-              符合條件：<strong className="text-slate-800 dark:text-slate-200">{filteredItems.length}</strong> 題（共{' '}
-              {indexData.stats.originalCount} 題原題）
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-[var(--text-muted)] border-t border-[var(--border-ink)]/60">
+            <span className="pt-1">
+              符合條件：<strong className="text-[var(--text-ink)]">{filteredItems.length}</strong> 題
+              （共 {indexData.stats.originalCount} 題原題）
             </span>
             <button
               type="button"
               onClick={resetFilters}
-              className="inline-flex items-center gap-1 text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+              className="inline-flex items-center gap-1 pt-1 text-[var(--seal-red)] hover:underline cursor-pointer font-serif-tc"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span>重設所有條件</span>
+              <span>重設條件</span>
             </button>
           </div>
         </div>
       )}
 
-      {/* List */}
+      {/* Classical Index Slips List */}
       {pageItems.length === 0 ? (
-        <div className="p-12 text-center rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400">
-          找不到符合條件的題目，請調整搜尋或篩選條件。
+        <div className="classical-frame rounded-md p-12 text-center font-serif-tc text-[var(--text-muted)]">
+          查無符合條件之題目，請調整檢索或篩選條件。
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-3">
+        <div className="space-y-2.5">
           {pageItems.map((item) => {
             const st = progress[item.id];
+            const accentColor = st?.mastered
+              ? 'border-l-[var(--jade-green)]'
+              : st?.wrong
+                ? 'border-l-[var(--seal-red)]'
+                : st?.bookmarked
+                  ? 'border-l-[var(--gold-ochre)]'
+                  : 'border-l-[var(--border-ink)]';
+
             return (
               <Link
                 key={item.id}
                 to={`/q/${encodeURIComponent(item.id)}`}
                 state={{ filteredIds }}
-                className="group block p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-indigo-400 dark:hover:border-indigo-500 transition-all shadow-xs"
+                className={`group block classical-frame rounded-r-md border-l-[3px] ${accentColor} p-4 hover:border-[var(--mineral-blue)] transition-colors`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-indigo-600 text-white">
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="font-mono font-bold px-2 py-0.5 rounded-sm bg-[var(--bg-subtle)] text-[var(--seal-red)] border border-[var(--border-ink)]">
                       {item.id}
                     </span>
-                    <span className="text-xs px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                    <span className="font-serif-tc text-[var(--text-muted)]">
                       第 {item.volume} 冊
                     </span>
-                    <span className="text-xs px-2 py-0.5 rounded bg-sky-100 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300">
+                    <span className="text-[var(--border-ink)]">·</span>
+                    <span className="font-serif-tc font-medium text-[var(--mineral-blue)]">
                       {item.chapter}
                     </span>
-                    <span className="text-xs px-2 py-0.5 rounded bg-violet-100 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300">
-                      {item.questionType}
-                    </span>
+                    <span className="text-[var(--border-ink)]">·</span>
+                    <span className="text-[var(--text-muted)]">{item.questionType}</span>
                     {item.hasSvg && (
                       <span
                         title="含幾何圖形 SVG"
-                        className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded bg-teal-100 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300"
+                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-subtle)]/50 text-[var(--text-muted)]"
                       >
                         <ImageIcon className="w-3 h-3" />
-                        圖形
+                        <span>附圖</span>
                       </span>
                     )}
                   </div>
 
                   <div className="flex items-center gap-2">
                     {st?.mastered && (
-                      <CheckCircle2 className="w-4 h-4 text-emerald-500" aria-label="已熟練" />
+                      <CheckCircle2
+                        className="w-4 h-4 text-[var(--jade-green)]"
+                        aria-label="已熟練"
+                      />
                     )}
                     {st?.wrong && (
-                      <AlertCircle className="w-4 h-4 text-rose-500" aria-label="錯題" />
+                      <AlertCircle className="w-4 h-4 text-[var(--seal-red)]" aria-label="錯題" />
                     )}
                     {st?.bookmarked && (
-                      <Bookmark className="w-4 h-4 text-amber-500 fill-amber-500" aria-label="已收藏" />
+                      <Bookmark
+                        className="w-4 h-4 text-[var(--gold-ochre)] fill-[var(--gold-ochre)]"
+                        aria-label="已珍藏"
+                      />
                     )}
                     <div className="flex items-center gap-0.5">
                       {[1, 2, 3, 4, 5].map((n) => (
@@ -331,8 +386,8 @@ export function BrowsePage() {
                           key={n}
                           className={`w-3 h-3 ${
                             n <= item.difficulty
-                              ? 'fill-amber-400 text-amber-400'
-                              : 'text-slate-300 dark:text-slate-700'
+                              ? 'fill-[var(--gold-ochre)] text-[var(--gold-ochre)]'
+                              : 'text-[var(--border-ink)]'
                           }`}
                         />
                       ))}
@@ -340,7 +395,7 @@ export function BrowsePage() {
                   </div>
                 </div>
 
-                <p className="text-sm text-slate-700 dark:text-slate-300 line-clamp-2 group-hover:text-slate-900 dark:group-hover:text-white">
+                <p className="text-sm text-[var(--text-ink)]/90 line-clamp-2 leading-relaxed">
                   {item.searchText}
                 </p>
 
@@ -349,9 +404,9 @@ export function BrowsePage() {
                     {item.topics.slice(0, 4).map((t) => (
                       <span
                         key={t}
-                        className="text-[11px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400"
+                        className="text-[11px] px-1.5 py-0.5 rounded-sm bg-[var(--bg-subtle)]/70 text-[var(--text-muted)]"
                       >
-                        #{t}
+                        {t}
                       </span>
                     ))}
                   </div>
@@ -372,13 +427,13 @@ export function BrowsePage() {
               setPage((p) => Math.max(1, p - 1));
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-sm disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+            className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-card)] text-sm font-serif-tc disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed hover:bg-[var(--bg-subtle)]"
           >
             <ChevronLeft className="w-4 h-4" />
             上一頁
           </button>
-          <span className="text-sm text-slate-600 dark:text-slate-400">
-            第 <strong>{safePage}</strong> / {totalPages} 頁
+          <span className="text-sm font-serif-tc text-[var(--text-muted)]">
+            第 <strong className="text-[var(--text-ink)]">{safePage}</strong> / {totalPages} 頁
           </span>
           <button
             type="button"
@@ -387,7 +442,7 @@ export function BrowsePage() {
               setPage((p) => Math.min(totalPages, p + 1));
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-sm disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+            className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-card)] text-sm font-serif-tc disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed hover:bg-[var(--bg-subtle)]"
           >
             下一頁
             <ChevronRight className="w-4 h-4" />

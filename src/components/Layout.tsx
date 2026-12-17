@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { BarChart3, BookOpen, Moon, Shuffle, Sun } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { FooterInkMist } from './InkLandscape';
+import { SealStamp } from './SealStamp';
 
 export function Layout({ children }: { children: ReactNode }) {
   const { theme, toggleTheme, progress, indexData } = useApp();
@@ -10,78 +12,85 @@ export function Layout({ children }: { children: ReactNode }) {
   const totalCount = indexData?.stats.originalCount ?? 797;
 
   const navClass = ({ isActive }: { isActive: boolean }) =>
-    `inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+    `inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium border-b-2 transition-colors ${
       isActive
-        ? 'bg-indigo-600 text-white dark:bg-indigo-500'
-        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/70 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800'
+        ? 'border-[var(--seal-red)] text-[var(--text-ink)] font-semibold'
+        : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-ink)]'
     }`;
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors">
-      <header className="sticky top-0 z-30 border-b border-slate-200 dark:border-slate-800 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md">
-        <div className="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between gap-3">
+    <div className="min-h-screen flex flex-col bg-[var(--bg-canvas)] text-[var(--text-ink)] paper-texture transition-colors">
+      <header className="sticky top-0 z-30 border-b border-[var(--border-ink)] bg-[var(--bg-card)]/92 backdrop-blur-md">
+        <div className="max-w-5xl mx-auto px-4 h-15 flex items-center justify-between gap-3">
           <Link
             to="/"
-            className="flex items-center gap-2 font-bold text-lg tracking-tight text-slate-900 dark:text-white shrink-0"
+            className="flex items-center gap-2.5 text-[var(--text-ink)] shrink-0 group"
           >
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-white text-sm font-extrabold shadow-sm">
-              瞿
-            </span>
-            <span>瞿門秘笈</span>
-            <span className="hidden sm:inline-block text-xs font-normal px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
-              高中數學題庫
-            </span>
+            <SealStamp text="瞿門" size="md" variant="solid" />
+            <div className="flex flex-col">
+              <span className="font-serif-tc font-bold text-lg tracking-wider leading-tight">
+                瞿門秘笈
+              </span>
+              <span className="hidden sm:block text-[11px] tracking-widest text-[var(--text-muted)]">
+                高中數學題庫典藏
+              </span>
+            </div>
           </Link>
 
-          <nav className="flex items-center gap-1 sm:gap-2">
+          <nav className="flex items-center gap-1 sm:gap-4 h-full">
             <NavLink to="/" end className={navClass}>
               <BookOpen className="w-4 h-4" />
-              <span className="hidden xs:inline sm:inline">題庫瀏覽</span>
+              <span className="hidden sm:inline font-serif-tc tracking-wide">卷目總覽</span>
             </NavLink>
             <NavLink to="/practice" className={navClass}>
               <Shuffle className="w-4 h-4" />
-              <span className="hidden xs:inline sm:inline">模擬練習</span>
+              <span className="hidden sm:inline font-serif-tc tracking-wide">演武練習</span>
             </NavLink>
             <NavLink to="/stats" className={navClass}>
               <BarChart3 className="w-4 h-4" />
-              <span className="hidden xs:inline sm:inline">學習統計</span>
+              <span className="hidden sm:inline font-serif-tc tracking-wide">修習統計</span>
             </NavLink>
           </nav>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2.5 shrink-0">
             <Link
               to="/stats"
               title="已熟練題數"
-              className="hidden md:inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800"
+              className="hidden md:inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-subtle)] text-[var(--text-ink)]"
             >
-              <span>已熟練</span>
-              <span className="font-bold">
+              <span className="text-[var(--jade-green)] font-semibold">熟練</span>
+              <span className="font-mono font-semibold">
                 {masteredCount}/{totalCount}
               </span>
             </Link>
+
             <button
               type="button"
               onClick={toggleTheme}
-              aria-label={theme === 'dark' ? '切換為淺色模式' : '切換為深色模式'}
-              title={theme === 'dark' ? '切換為淺色模式' : '切換為深色模式'}
-              className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              aria-label={theme === 'dark' ? '切換為宣紙日覽' : '切換為松煙夜讀'}
+              title={theme === 'dark' ? '切換為宣紙日覽（淺色）' : '切換為松煙夜讀（深色）'}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-subtle)]/70 text-[var(--text-muted)] hover:text-[var(--text-ink)] transition-colors cursor-pointer text-xs"
             >
-              {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              {theme === 'dark' ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+              <span className="hidden sm:inline font-serif-tc">
+                {theme === 'dark' ? '日覽' : '夜讀'}
+              </span>
             </button>
           </div>
         </div>
       </header>
 
-      <main className="flex-1 w-full max-w-6xl mx-auto px-4 py-6">{children}</main>
+      <main className="flex-1 w-full max-w-5xl mx-auto px-4 py-6 sm:py-8">{children}</main>
 
-      <footer className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 py-5 px-4">
-        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
-          <p className="font-medium text-slate-600 dark:text-slate-300">
+      <footer className="relative border-t border-[var(--border-ink)] bg-[var(--bg-card)]/80 overflow-hidden">
+        <FooterInkMist />
+        <div className="max-w-5xl mx-auto px-4 py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
+          <p className="font-serif-tc tracking-wide text-[var(--text-ink)]">
             原題來源：瞿基德老師《瞿門秘笈》，經老師授權公開分享
           </p>
-          <p>
-            收錄 {indexData?.stats.originalCount ?? 797} 題原題、
-            {indexData?.stats.variantCount ?? 1594} 題變體（共{' '}
+          <p className="tracking-wide">
+            共收錄 {indexData?.stats.originalCount ?? 797} 題原題 ·{' '}
+            {indexData?.stats.variantCount ?? 1594} 題變體（總計{' '}
             {indexData?.stats.totalCount ?? 2391} 題）
           </p>
         </div>
