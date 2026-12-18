@@ -1,4 +1,4 @@
-import type { QuestionSection } from '../types/question';
+import type { ExamItemRecord, QuestionSection } from '../types/question';
 
 export function getFillSpec(sec: QuestionSection): {
   fillTemplate: string;
@@ -50,4 +50,46 @@ export function gradeFillBlanks(
     isAllCorrect: perBlank.length > 0 && perBlank.every(Boolean),
     perBlank,
   };
+}
+
+/**
+ * GSAT 5-option multiple-choice partial credit:
+ * 0 errors -> 100%, 1 error -> 60%, 2 errors -> 20%, 3+ errors -> 0%.
+ */
+export function gradeMultiChoiceGsat(
+  userChoice: string[] | undefined,
+  correctOptions: string[],
+  optionCount = 5
+): { grade: 'correct' | 'wrong'; scoreRatio: number } {
+  const uSet = new Set(userChoice ?? []);
+  const cSet = new Set(correctOptions);
+  if (cSet.size === 0) return { grade: 'wrong', scoreRatio: 0 };
+
+  let diff = 0;
+  for (const u of uSet) {
+    if (!cSet.has(u)) diff++;
+  }
+  for (const c of cSet) {
+    if (!uSet.has(c)) diff++;
+  }
+
+  if (diff === 0) return { grade: 'correct', scoreRatio: 1 };
+  if (optionCount >= 5) {
+    if (diff === 1) return { grade: 'wrong', scoreRatio: 0.6 };
+    if (diff === 2) return { grade: 'wrong', scoreRatio: 0.2 };
+  }
+  return { grade: 'wrong', scoreRatio: 0 };
+}
+
+export function computeExamScore100(items: ExamItemRecord[]): number {
+  if (items.length === 0) return 0;
+  let sum = 0;
+  for (const it of items) {
+    if (typeof it.scoreRatio === 'number') {
+      sum += it.scoreRatio;
+    } else if (it.grade === 'correct') {
+      sum += 1;
+    }
+  }
+  return Math.round((sum / items.length) * 1000) / 10;
 }

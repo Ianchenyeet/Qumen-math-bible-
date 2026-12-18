@@ -3,14 +3,17 @@ import { Link } from 'react-router-dom';
 import {
   AlertCircle,
   Bookmark,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
   Dices,
   Eye,
   Lightbulb,
+  PenTool,
   RotateCcw,
   ScrollText,
+  Share2,
   Star,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
@@ -18,6 +21,7 @@ import { getFillSpec, gradeFillBlanks } from '../lib/grading';
 import type { Question, QuestionSection } from '../types/question';
 import { FillBlankInput } from './FillBlankInput';
 import { MathContent } from './MathContent';
+import { ScratchpadCanvas } from './ScratchpadCanvas';
 import { SealStamp } from './SealStamp';
 
 export type VersionKey = 'original' | 'A' | 'B';
@@ -45,6 +49,8 @@ export function QuestionCard({
   const [showTip, setShowTip] = useState(false);
   const [showAnswer, setShowAnswer] = useState(false);
   const [showExplanation, setShowExplanation] = useState(false);
+  const [showScratchpad, setShowScratchpad] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
 
   useEffect(() => {
     setActiveVersion(initialVersion);
@@ -57,7 +63,20 @@ export function QuestionCard({
     setShowTip(false);
     setShowAnswer(false);
     setShowExplanation(false);
+    setCopiedLink(false);
   }, [question.id, activeVersion]);
+
+  const handleCopyShareLink = async () => {
+    const suffix = activeVersion !== 'original' ? `?v=${activeVersion}` : '';
+    const url = `${window.location.origin}/q/${encodeURIComponent(question.id)}${suffix}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedLink(true);
+      window.setTimeout(() => setCopiedLink(false), 2000);
+    } catch {
+      window.prompt('複製此題連結：', url);
+    }
+  };
 
   const currentSection: QuestionSection = useMemo(() => {
     if (activeVersion === 'A') {
@@ -407,8 +426,20 @@ export function QuestionCard({
           </div>
         )}
 
-        {/* 3-stage independent toggles: Tip / Answer / Explanation */}
+        {/* 3-stage independent toggles: Tip / Answer / Explanation / Scratchpad */}
         <div className="flex flex-wrap items-center gap-2 pt-2">
+          <button
+            type="button"
+            onClick={() => setShowScratchpad((v) => !v)}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-sm text-sm font-serif-tc border transition-colors cursor-pointer ${
+              showScratchpad
+                ? 'border-[var(--mineral-blue)] bg-[var(--mineral-blue)]/14 text-[var(--mineral-blue)] font-semibold'
+                : 'border-[var(--border-ink)] text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]'
+            }`}
+          >
+            <PenTool className="w-4 h-4" />
+            <span>{showScratchpad ? '收合計算紙' : '手寫計算紙'}</span>
+          </button>
           {question.teacherTip && (
             <button
               type="button"
@@ -466,6 +497,8 @@ export function QuestionCard({
         </div>
 
         {/* Collapsible Panels */}
+        {showScratchpad && <ScratchpadCanvas />}
+
         {showTip && question.teacherTip && (
           <div className="p-4 rounded-r-md border border-[var(--border-ink)] border-l-[3px] border-l-[var(--gold-ochre)] bg-[var(--bg-subtle)]/40">
             <div className="text-xs font-serif-tc font-bold text-[var(--gold-ochre)] mb-1.5 flex items-center gap-1.5">
@@ -551,15 +584,35 @@ export function QuestionCard({
           <span>{status.bookmarked ? '已珍藏' : '珍藏書籤'}</span>
         </button>
 
-        {hasChapterNotes && (
-          <Link
-            to={`/notes?chapter=${encodeURIComponent(question.chapter)}`}
-            className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-xs font-serif-tc border border-[var(--mineral-blue)]/50 text-[var(--mineral-blue)] hover:bg-[var(--mineral-blue)]/10 transition-colors"
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleCopyShareLink}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-xs font-serif-tc border border-[var(--border-ink)] text-[var(--text-muted)] hover:text-[var(--text-ink)] hover:bg-[var(--bg-card)] transition-colors cursor-pointer"
           >
-            <ScrollText className="w-3.5 h-3.5" />
-            <span>查看本章節重點</span>
-          </Link>
-        )}
+            {copiedLink ? (
+              <>
+                <Check className="w-3.5 h-3.5 text-[var(--jade-green)]" />
+                <span className="text-[var(--jade-green)] font-semibold">已複製連結</span>
+              </>
+            ) : (
+              <>
+                <Share2 className="w-3.5 h-3.5" />
+                <span>分享此題</span>
+              </>
+            )}
+          </button>
+
+          {hasChapterNotes && (
+            <Link
+              to={`/notes?chapter=${encodeURIComponent(question.chapter)}`}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-xs font-serif-tc border border-[var(--mineral-blue)]/50 text-[var(--mineral-blue)] hover:bg-[var(--mineral-blue)]/10 transition-colors"
+            >
+              <ScrollText className="w-3.5 h-3.5" />
+              <span>查看本章節重點</span>
+            </Link>
+          )}
+        </div>
       </div>
     </article>
   );

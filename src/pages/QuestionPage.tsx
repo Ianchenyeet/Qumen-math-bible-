@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react';
 import { NetworkErrorCard, PageSkeleton } from '../components/LoadingSkeleton';
-import { QuestionCard } from '../components/QuestionCard';
+import { QuestionCard, type VersionKey } from '../components/QuestionCard';
 import { useApp } from '../context/AppContext';
 import { fetchQuestionById } from '../lib/dataLoader';
 import type { Question } from '../types/question';
@@ -12,7 +12,12 @@ export function QuestionPage() {
   const decodedId = decodeURIComponent(id);
   const location = useLocation();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { indexData } = useApp();
+
+  const vParam = searchParams.get('v');
+  const initialVersion: VersionKey =
+    vParam === 'A' || vParam === 'B' ? vParam : 'original';
 
   const [question, setQuestion] = useState<Question | null>(null);
   const [loading, setLoading] = useState(true);
@@ -100,7 +105,9 @@ export function QuestionPage() {
 
       {!loading && error && <NetworkErrorCard message={error} />}
 
-      {!loading && !error && question && <QuestionCard question={question} />}
+      {!loading && !error && question && (
+        <QuestionCard question={question} initialVersion={initialVersion} />
+      )}
     </div>
   );
 }

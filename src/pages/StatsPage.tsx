@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState, type ChangeEvent } from 'react';
-import { AlertCircle, Bookmark, CheckCircle2, Download, Trash2, Upload } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { AlertCircle, Bookmark, CheckCircle2, Download, Shuffle, Trash2, Upload } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { exportProgressJson, validateImportedProgress } from '../lib/storage';
 
@@ -117,7 +118,18 @@ export function StatsPage() {
           <div className="text-2xl font-serif-tc font-bold text-[var(--seal-red)]">
             {summary.wrong}
           </div>
-          <div className="text-xs text-[var(--text-muted)] mt-1">待複習題目</div>
+          <div className="mt-1 flex items-center justify-between gap-2">
+            <span className="text-xs text-[var(--text-muted)]">待複習題目</span>
+            {summary.wrong > 0 && (
+              <Link
+                to="/practice?pool=wrong"
+                className="inline-flex items-center gap-1 text-[11px] font-serif-tc font-semibold text-[var(--seal-red)] hover:underline"
+              >
+                <Shuffle className="w-3 h-3" />
+                <span>一鍵特訓</span>
+              </Link>
+            )}
+          </div>
         </div>
 
         <div className="classical-frame rounded-md p-4 border-l-[3px] border-l-[var(--gold-ochre)]">

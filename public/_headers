@@ -13,5 +13,14 @@
 /icon-512.png
   Cache-Control: public, max-age=86400
 
+/favicon.ico
+  Cache-Control: public, max-age=86400
+
+/favicon-48.png
+  Cache-Control: public, max-age=86400
+
+/favicon-192.png
+  Cache-Control: public, max-age=86400
+
 /sw.js
   Cache-Control: public, max-age=0, must-revalidate

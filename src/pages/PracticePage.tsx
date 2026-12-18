@@ -8,9 +8,12 @@ import {
   ChevronDown,
   ChevronUp,
   ClipboardCheck,
+  Clock,
   FileDown,
   History,
   Lightbulb,
+  Pause,
+  PenTool,
   Play,
   PlusCircle,
   Trash2,
@@ -20,10 +23,16 @@ import { ExamPrintSheet, type PrintMode } from '../components/ExamPrintSheet';
 import { FillBlankInput } from '../components/FillBlankInput';
 import { NetworkErrorCard, PageSkeleton } from '../components/LoadingSkeleton';
 import { MathContent } from '../components/MathContent';
+import { ScratchpadCanvas } from '../components/ScratchpadCanvas';
 import { SealStamp } from '../components/SealStamp';
 import { useApp } from '../context/AppContext';
 import { fetchQuestionById, fetchVolumeMap } from '../lib/dataLoader';
-import { getFillSpec, gradeFillBlanks } from '../lib/grading';
+import {
+  computeExamScore100,
+  getFillSpec,
+  gradeFillBlanks,
+  gradeMultiChoiceGsat,
+} from '../lib/grading';
 import type {
   ExamItemRecord,
   ExamItemVersion,
@@ -88,8 +97,12 @@ export function PracticePage() {
     'fill',
     'calc',
   ]);
-  const [statusPool, setStatusPool] = useState<StatusFilter>('all');
+  const [statusPool, setStatusPool] = useState<StatusFilter>(() => {
+    const p = searchParams.get('pool');
+    return p === 'wrong' || p === 'unseen' || p === 'bookmarked' || p === 'mastered' ? p : 'all';
+  });
   const [includeVariants, setIncludeVariants] = useState<boolean>(true);
+  const [durationMinutes, setDurationMinutes] = useState<number>(0);
   const [examTitleInput, setExamTitleInput] = useState<string>('');
 
   const [loadingExam, setLoadingExam] = useState(false);
@@ -99,12 +112,20 @@ export function PracticePage() {
   const [reviewFilter, setReviewFilter] = useState<ReviewFilter>('all');
   const [openHints, setOpenHints] = useState<Set<string>>(new Set());
   const [openExplanations, setOpenExplanations] = useState<Set<string>>(new Set());
+  const [openScratchpads, setOpenScratchpads] = useState<Set<string>>(new Set());
+  const [timerPaused, setTimerPaused] = useState<boolean>(false);
+  const [timeUpNotified, setTimeUpNotified] = useState<boolean>(false);
   const [printMode, setPrintMode] = useState<PrintMode>(null);
 
   useEffect(() => {
     const ch = searchParams.get('chapter');
+    const pool = searchParams.get('pool');
     if (ch) {
       setSelectedChapters([ch]);
+      setHomeTab('new');
+    }
+    if (pool === 'wrong' || pool === 'unseen' || pool === 'bookmarked' || pool === 'mastered') {
+      setStatusPool(pool);
       setHomeTab('new');
     }
   }, [searchParams]);
@@ -151,6 +172,23 @@ export function PracticePage() {
     window.addEventListener('afterprint', onAfterPrint);
     return () => window.removeEventListener('afterprint', onAfterPrint);
   }, []);
+
+  // Live countdown timer when exam is in progress with durationMinutes
+  useEffect(() => {
+    if (!activeExam || activeExam.status !== 'in_progress' || !activeExam.durationMinutes || timerPaused) {
+      return;
+    }
+    const interval = window.setInterval(() => {
+      const nextElapsed = (activeExam.elapsedSeconds ?? 0) + 1;
+      saveExam({ ...activeExam, elapsedSeconds: nextElapsed });
+      const totalSec = activeExam.durationMinutes! * 60;
+      if (nextElapsed >= totalSec && !timeUpNotified) {
+        setTimeUpNotified(true);
+        window.alert('測驗時間已到！你可以立即交卷批改，或繼續完成作答後再交卷。');
+      }
+    }, 1000);
+    return () => window.clearInterval(interval);
+  }, [activeExam, timerPaused, timeUpNotified, saveExam]);
 
   const availableChapters = useMemo(() => {
     if (!indexData) return [];
@@ -274,9 +312,11 @@ export function PracticePage() {
 
       const defaultTitle =
         examTitleInput.trim() ||
-        (selectedChapters.length === 1
-          ? `${selectedChapters[0]} 模擬測驗（${parsedCount} 題）`
-          : `綜合模擬考卷（${parsedCount} 題）`);
+        (statusPool === 'wrong'
+          ? `錯題本特訓卷（${parsedCount} 題）`
+          : selectedChapters.length === 1
+            ? `${selectedChapters[0]} 模擬測驗（${parsedCount} 題）`
+            : `綜合模擬考卷（${parsedCount} 題）`);
 
       const newExam: ExamRecord = {
         id: `EXAM-${Date.now()}`,
@@ -284,6 +324,8 @@ export function PracticePage() {
         createdAt: Date.now(),
         status: 'in_progress',
         includeVariants,
+        durationMinutes: durationMinutes > 0 ? durationMinutes : undefined,
+        elapsedSeconds: 0,
         volumes: [...selectedVolumes],
         chapters: [...selectedChapters],
         items: picked.map((p) => ({
@@ -301,6 +343,9 @@ export function PracticePage() {
       setReviewFilter('all');
       setOpenHints(new Set());
       setOpenExplanations(new Set());
+      setOpenScratchpads(new Set());
+      setTimerPaused(false);
+      setTimeUpNotified(false);
     } catch (err: unknown) {
       setLoadError(err instanceof Error ? err.message : '生成考卷失敗，請重試');
     } finally {
@@ -358,23 +403,36 @@ export function PracticePage() {
       if (!q) return { ...it, grade: 'wrong' };
       const sec = resolveSection(q, it.version);
 
-      if (sec.interactiveMode === 'single' || sec.interactiveMode === 'multi') {
+      if (sec.interactiveMode === 'single') {
         const correctSet = new Set(sec.correctOptions ?? []);
         const userSet = new Set(it.userChoice ?? []);
         const isCorrect =
           correctSet.size > 0 &&
           correctSet.size === userSet.size &&
           [...correctSet].every((c) => userSet.has(c));
-        return { ...it, grade: isCorrect ? 'correct' : 'wrong' };
+        return { ...it, grade: isCorrect ? 'correct' : 'wrong', scoreRatio: isCorrect ? 1 : 0 };
+      }
+
+      if (sec.interactiveMode === 'multi') {
+        const gsat = gradeMultiChoiceGsat(
+          it.userChoice,
+          sec.correctOptions ?? [],
+          sec.options?.length ?? 5
+        );
+        return { ...it, grade: gsat.grade, scoreRatio: gsat.scoreRatio };
       }
 
       if (sec.interactiveMode === 'proof') {
-        return { ...it, grade: 'ungraded' };
+        return { ...it, grade: 'ungraded', scoreRatio: 0 };
       }
 
       const fillSpec = getFillSpec(sec);
       const fillRes = gradeFillBlanks(it.userBlanks, fillSpec.fillBlanks);
-      return { ...it, grade: fillRes.isAllCorrect ? 'correct' : 'wrong' };
+      return {
+        ...it,
+        grade: fillRes.isAllCorrect ? 'correct' : 'wrong',
+        scoreRatio: fillRes.isAllCorrect ? 1 : 0,
+      };
     });
 
     const gradedExam: ExamRecord = {
@@ -447,7 +505,7 @@ export function PracticePage() {
 
     const correctCount = activeExam.items.filter((i) => i.grade === 'correct').length;
     const wrongCount = activeExam.items.filter((i) => i.grade === 'wrong').length;
-    const accuracyPct = Math.round((correctCount / Math.max(1, activeExam.items.length)) * 100);
+    const score100 = computeExamScore100(activeExam.items);
     const correctedCount = activeExam.items.filter((i) => i.corrected).length;
 
     const visibleItems = activeExam.items
@@ -504,9 +562,39 @@ export function PracticePage() {
                 <span className="font-serif-tc">
                   作答模式：寫完後按下「交卷並一次批改」，才會顯示對錯與詳解。
                 </span>
-                <span className="tabular-nums font-semibold text-[var(--text-ink)]">
-                  已填寫 {answeredCount} / {activeExam.items.length} 題
-                </span>
+                <div className="flex items-center gap-3 tabular-nums">
+                  {activeExam.durationMinutes && (() => {
+                    const rem = Math.max(
+                      0,
+                      activeExam.durationMinutes * 60 - (activeExam.elapsedSeconds ?? 0)
+                    );
+                    const mm = String(Math.floor(rem / 60)).padStart(2, '0');
+                    const ss = String(rem % 60).padStart(2, '0');
+                    return (
+                      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-subtle)] text-[var(--text-ink)] font-mono">
+                        <Clock className="w-3.5 h-3.5 text-[var(--seal-red)]" />
+                        <span className={rem <= 60 ? 'text-[var(--seal-red)] font-bold' : ''}>
+                          {mm}:{ss}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setTimerPaused((p) => !p)}
+                          title={timerPaused ? '繼續計時' : '暫停計時'}
+                          className="ml-0.5 text-[var(--text-muted)] hover:text-[var(--text-ink)] cursor-pointer"
+                        >
+                          {timerPaused ? (
+                            <Play className="w-3 h-3" />
+                          ) : (
+                            <Pause className="w-3 h-3" />
+                          )}
+                        </button>
+                      </span>
+                    );
+                  })()}
+                  <span className="font-semibold text-[var(--text-ink)]">
+                    已填寫 {answeredCount} / {activeExam.items.length} 題
+                  </span>
+                </div>
               </div>
             ) : (
               <div className="pt-3 border-t border-[var(--border-ink)]/60 space-y-3">
@@ -525,10 +613,10 @@ export function PracticePage() {
                   </div>
                   <div className="p-2.5 rounded-sm bg-[var(--gold-ochre)]/10 border border-[var(--gold-ochre)]/30">
                     <div className="text-[11px] font-serif-tc text-[var(--gold-ochre)]">
-                      正確率
+                      仿學測得分
                     </div>
                     <div className="text-lg font-bold tabular-nums text-[var(--gold-ochre)]">
-                      {accuracyPct}%
+                      {score100} 分
                     </div>
                   </div>
                   <div className="p-2.5 rounded-sm bg-[var(--mineral-blue)]/10 border border-[var(--mineral-blue)]/30">
@@ -658,7 +746,10 @@ export function PracticePage() {
                         )}
                         {item.grade === 'wrong' && (
                           <span className="text-[var(--seal-red)] inline-flex items-center gap-1">
-                            <AlertCircle className="w-3.5 h-3.5" /> 答錯
+                            <AlertCircle className="w-3.5 h-3.5" />
+                            {typeof item.scoreRatio === 'number' && item.scoreRatio > 0
+                              ? `部分給分 ${Math.round(item.scoreRatio * 100)}%`
+                              : '答錯'}
                           </span>
                         )}
                         {item.grade === 'ungraded' && (
@@ -795,6 +886,32 @@ export function PracticePage() {
                         />
                       );
                     })()}
+
+                    {/* Per-question Hand-written Scratchpad */}
+                    <div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setOpenScratchpads((prev) => {
+                            const next = new Set(prev);
+                            if (next.has(item.key)) next.delete(item.key);
+                            else next.add(item.key);
+                            return next;
+                          })
+                        }
+                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-sm border border-[var(--border-ink)] text-xs font-serif-tc text-[var(--text-muted)] hover:text-[var(--text-ink)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+                      >
+                        <PenTool className="w-3.5 h-3.5" />
+                        <span>
+                          {openScratchpads.has(item.key) ? '收合計算紙' : '手寫計算紙'}
+                        </span>
+                      </button>
+                      {openScratchpads.has(item.key) && (
+                        <div className="mt-2">
+                          <ScratchpadCanvas />
+                        </div>
+                      )}
+                    </div>
 
                     {/* Post-Grading: Answer, Hint, Explanation, Correction */}
                     {isGraded && (
@@ -1252,6 +1369,34 @@ export function PracticePage() {
                 <option value="wrong">僅錯題本</option>
                 <option value="bookmarked">僅已珍藏</option>
               </select>
+            </div>
+          </div>
+
+          {/* Countdown timer */}
+          <div className="space-y-2">
+            <label className="block text-sm font-serif-tc font-semibold">
+              六、倒數計時（選填）
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {[
+                { mins: 0, label: '不計時' },
+                { mins: 30, label: '30 分鐘' },
+                { mins: 50, label: '50 分鐘' },
+                { mins: 100, label: '100 分鐘（仿學測）' },
+              ].map(({ mins, label }) => (
+                <button
+                  key={mins}
+                  type="button"
+                  onClick={() => setDurationMinutes(mins)}
+                  className={`px-3.5 py-1.5 rounded-sm text-xs sm:text-sm font-serif-tc border transition-colors cursor-pointer ${
+                    durationMinutes === mins
+                      ? 'bg-[var(--mineral-blue)] text-[#faf7f0] border-[var(--mineral-blue)]'
+                      : 'border-[var(--border-ink)] text-[var(--text-muted)] hover:text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
           </div>
 

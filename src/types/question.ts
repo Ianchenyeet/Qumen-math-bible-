@@ -121,6 +121,7 @@ export interface ExamItemRecord {
   userBlanks?: string[];
   userText?: string;
   grade?: 'correct' | 'wrong' | 'ungraded';
+  scoreRatio?: number;
   corrected?: boolean;
 }
 
@@ -131,6 +132,8 @@ export interface ExamRecord {
   submittedAt?: number;
   status: 'in_progress' | 'graded';
   includeVariants: boolean;
+  durationMinutes?: number;
+  elapsedSeconds?: number;
   volumes: number[];
   chapters: string[];
   items: ExamItemRecord[];
