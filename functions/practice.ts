@@ -1,4 +1,4 @@
-import { BASE_URL, resolveExamItems, type PagesContext } from '../_lib/qumen';
+import { BASE_URL, resolveExamItems, type PagesContext } from './_lib/qumen';
 
 function escapeHtml(str: string): string {
   return str

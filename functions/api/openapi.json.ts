@@ -1,4 +1,4 @@
-import { BASE_URL, handleOptions, jsonResponse } from '../../_lib/qumen';
+import { BASE_URL, handleOptions, jsonResponse } from '../_lib/qumen';
 
 export async function onRequestOptions() {
   return handleOptions();
