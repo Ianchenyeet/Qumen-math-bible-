@@ -616,6 +616,11 @@ function main() {
   };
 
   fs.writeFileSync(path.join(OUTPUT_DIR, 'index.json'), JSON.stringify(indexPayload), 'utf8');
+  fs.writeFileSync(
+    path.join(OUTPUT_DIR, 'index-first.json'),
+    JSON.stringify({ ...indexPayload, isPartial: true, items: indexItems.slice(0, 20) }),
+    'utf8'
+  );
 
   // Generate sitemap.xml for search engine indexing
   const BASE_URL = 'https://qumen-math-bible.pages.dev';

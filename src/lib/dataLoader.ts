@@ -60,6 +60,18 @@ async function fetchJsonWithRetry<T>(
   throw lastErr instanceof Error ? lastErr : new Error('網路請求失敗，請稍後重試');
 }
 
+export function hasFullIndexCache(): boolean {
+  return indexCache !== null;
+}
+
+export async function fetchIndexFirst(): Promise<IndexData> {
+  if (indexCache) return indexCache;
+  return dedupe('index-first', async () => {
+    if (indexCache) return indexCache;
+    return await fetchJsonWithRetry<IndexData>(`/data/index-first.json?v=${DATA_VERSION}`, 1, 10000);
+  });
+}
+
 export async function fetchIndex(): Promise<IndexData> {
   if (indexCache) return indexCache;
   return dedupe('index', async () => {

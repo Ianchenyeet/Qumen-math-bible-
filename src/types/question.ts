@@ -74,6 +74,7 @@ export interface IndexData {
   chaptersByVolume: Record<string, string[]>;
   questionTypes: string[];
   noteChapters?: string[];
+  isPartial?: boolean;
   items: IndexItem[];
 }
 

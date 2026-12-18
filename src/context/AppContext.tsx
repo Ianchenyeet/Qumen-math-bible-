@@ -1,10 +1,11 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import { fetchIndex } from '../lib/dataLoader';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { fetchIndex, fetchIndexFirst, hasFullIndexCache } from '../lib/dataLoader';
 import {
   applyLowDataMode,
   applyTheme,
   getSavedLowDataMode,
   getSavedTheme,
+  hasExplicitLowDataPreference,
   loadExamHistory,
   loadNotesProgress,
   loadProgress,
@@ -29,6 +30,7 @@ interface AppContextValue {
   toggleLowDataMode: () => void;
   indexData: IndexData | null;
   indexLoading: boolean;
+  indexPartial: boolean;
   indexError: string | null;
   reloadIndex: () => void;
   progress: UserProgressMap;
@@ -58,8 +60,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [lowDataMode, setLowDataMode] = useState<boolean>(() => getSavedLowDataMode());
   const [indexData, setIndexData] = useState<IndexData | null>(null);
   const [indexLoading, setIndexLoading] = useState<boolean>(true);
+  const [indexPartial, setIndexPartial] = useState<boolean>(false);
   const [indexError, setIndexError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
+  const persistLowDataRef = useRef(false);
   const [progress, setProgress] = useState<UserProgressMap>(() => loadProgress());
   const [notesProgress, setNotesProgress] = useState<NotesProgressMap>(() => loadNotesProgress());
   const [examHistory, setExamHistory] = useState<ExamRecord[]>(() => loadExamHistory());
@@ -69,27 +73,80 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [theme]);
 
   useEffect(() => {
-    applyLowDataMode(lowDataMode);
+    applyLowDataMode(lowDataMode, persistLowDataRef.current);
   }, [lowDataMode]);
 
   useEffect(() => {
     let cancelled = false;
     setIndexLoading(true);
-    fetchIndex()
-      .then((data) => {
-        if (!cancelled) {
-          setIndexData(data);
-          setIndexError(null);
+
+    if (hasFullIndexCache()) {
+      fetchIndex()
+        .then((data) => {
+          if (!cancelled) {
+            setIndexData(data);
+            setIndexPartial(false);
+            setIndexError(null);
+          }
+        })
+        .catch((err: unknown) => {
+          if (!cancelled) {
+            setIndexError(err instanceof Error ? err.message : '題庫索引載入失敗');
+          }
+        })
+        .finally(() => {
+          if (!cancelled) setIndexLoading(false);
+        });
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const t0 = performance.now();
+    fetchIndexFirst()
+      .then((firstData) => {
+        if (cancelled) return;
+        const elapsed = performance.now() - t0;
+        if (!hasExplicitLowDataPreference() && (elapsed > 1200 || performance.now() > 4500)) {
+          persistLowDataRef.current = false;
+          setLowDataMode(true);
         }
+        setIndexData(firstData);
+        setIndexPartial(Boolean(firstData.isPartial));
+        setIndexError(null);
+        setIndexLoading(false);
+
+        fetchIndex()
+          .then((fullData) => {
+            if (!cancelled) {
+              setIndexData(fullData);
+              setIndexPartial(false);
+            }
+          })
+          .catch(() => {
+            // Keep partial index if background full fetch fails
+          });
       })
-      .catch((err: unknown) => {
-        if (!cancelled) {
-          setIndexError(err instanceof Error ? err.message : '題庫索引載入失敗');
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setIndexLoading(false);
+      .catch(() => {
+        // Fallback directly to full index if index-first.json fails
+        fetchIndex()
+          .then((fullData) => {
+            if (!cancelled) {
+              setIndexData(fullData);
+              setIndexPartial(false);
+              setIndexError(null);
+            }
+          })
+          .catch((err: unknown) => {
+            if (!cancelled) {
+              setIndexError(err instanceof Error ? err.message : '題庫索引載入失敗');
+            }
+          })
+          .finally(() => {
+            if (!cancelled) setIndexLoading(false);
+          });
       });
+
     return () => {
       cancelled = true;
     };
@@ -104,6 +161,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const toggleLowDataMode = useCallback(() => {
+    persistLowDataRef.current = true;
     setLowDataMode((prev) => !prev);
   }, []);
 
@@ -260,6 +318,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         toggleLowDataMode,
         indexData,
         indexLoading,
+        indexPartial,
         indexError,
         reloadIndex,
         progress,

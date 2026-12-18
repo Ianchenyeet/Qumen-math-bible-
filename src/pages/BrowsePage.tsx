@@ -31,7 +31,7 @@ const STATUS_LABELS: Record<StatusFilter, string> = {
 };
 
 export function BrowsePage() {
-  const { indexData, indexLoading, indexError, reloadIndex, lowDataMode, progress } = useApp();
+  const { indexData, indexLoading, indexPartial, indexError, reloadIndex, lowDataMode, progress } = useApp();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [query, setQuery] = useState(() => searchParams.get('q') ?? '');
@@ -469,6 +469,11 @@ export function BrowsePage() {
       )}
 
       {/* Classical Index Slips List */}
+      {indexPartial && (
+        <div className="px-3.5 py-2 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-subtle)]/50 text-xs font-serif-tc text-[var(--text-muted)] flex items-center justify-between gap-2">
+          <span>已先顯示前 20 題，正在背景補載全部 797 題完整索引⋯</span>
+        </div>
+      )}
       {pageItems.length === 0 ? (
         <div className="classical-frame rounded-md p-12 text-center font-serif-tc text-[var(--text-muted)]">
           查無符合條件之題目，請調整檢索或篩選條件。

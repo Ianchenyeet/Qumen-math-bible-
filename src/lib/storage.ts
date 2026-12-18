@@ -14,6 +14,15 @@ const EXAM_HISTORY_KEY = 'qumen_exam_history_v1';
 const LOW_DATA_KEY = 'qumen_low_data';
 const MAX_EXAM_HISTORY = 30;
 
+export function hasExplicitLowDataPreference(): boolean {
+  try {
+    const raw = localStorage.getItem(LOW_DATA_KEY);
+    return raw === 'true' || raw === 'false';
+  } catch {
+    return false;
+  }
+}
+
 export function getSavedLowDataMode(): boolean {
   try {
     const raw = localStorage.getItem(LOW_DATA_KEY);
@@ -36,11 +45,13 @@ export function getSavedLowDataMode(): boolean {
   return false;
 }
 
-export function applyLowDataMode(enabled: boolean): void {
-  try {
-    localStorage.setItem(LOW_DATA_KEY, String(enabled));
-  } catch {
-    // ignore
+export function applyLowDataMode(enabled: boolean, persist = true): void {
+  if (persist) {
+    try {
+      localStorage.setItem(LOW_DATA_KEY, String(enabled));
+    } catch {
+      // ignore
+    }
   }
   const root = document.documentElement;
   if (enabled) {
