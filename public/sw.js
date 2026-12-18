@@ -1,4 +1,4 @@
-const CACHE_NAME = 'qumen-math-v2';
+const CACHE_NAME = 'qumen-math-v3';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(self.skipWaiting());
@@ -6,11 +6,12 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
-        keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
       )
-    ).then(() => self.clients.claim())
+      .then(() => self.clients.claim())
   );
 });
 
@@ -38,18 +39,28 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first with cache fallback for JSON datasets so schema updates apply immediately
-  if (url.pathname.startsWith('/data/')) {
+  // Stale-While-Revalidate for JSON datasets & single-question API:
+  // Instant 0ms response from cache if available, while refreshing in the background
+  if (url.pathname.startsWith('/data/') || url.pathname.startsWith('/api/questions/')) {
     event.respondWith(
-      fetch(req)
-        .then((res) => {
-          if (res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((c) => c.put(req, copy));
+      caches.open(CACHE_NAME).then((cache) =>
+        cache.match(req).then((cached) => {
+          const networkUpdate = fetch(req)
+            .then((res) => {
+              if (res.ok) {
+                cache.put(req, res.clone());
+              }
+              return res;
+            })
+            .catch(() => cached);
+
+          if (cached) {
+            event.waitUntil(networkUpdate);
+            return cached;
           }
-          return res;
+          return networkUpdate;
         })
-        .catch(() => caches.match(req))
+      )
     );
     return;
   }

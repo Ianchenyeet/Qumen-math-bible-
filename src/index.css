@@ -30,7 +30,7 @@
 @layer base {
   html {
     scroll-behavior: smooth;
-    font-family: 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+    font-family: system-ui, -apple-system, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', sans-serif;
   }
 
   body {
@@ -44,7 +44,12 @@
 }
 
 .font-sans-tc {
-  font-family: 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+  font-family: system-ui, -apple-system, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', sans-serif;
+}
+
+.cv-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 140px;
 }
 
 /* Subtle Xuan-paper grain overlay (~2.5% opacity) */

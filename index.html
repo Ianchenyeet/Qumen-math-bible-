@@ -72,10 +72,21 @@
           if (lowData) {
             document.documentElement.classList.add('low-data');
           } else {
+            var pc1 = document.createElement('link');
+            pc1.rel = 'preconnect';
+            pc1.href = 'https://fonts.googleapis.com';
+            document.head.appendChild(pc1);
+
+            var pc2 = document.createElement('link');
+            pc2.rel = 'preconnect';
+            pc2.href = 'https://fonts.gstatic.com';
+            pc2.crossOrigin = 'anonymous';
+            document.head.appendChild(pc2);
+
             var link = document.createElement('link');
             link.id = 'qumen-google-fonts';
             link.rel = 'stylesheet';
-            link.href = 'https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&family=Noto+Serif+TC:wght@400;500;600;700&display=swap';
+            link.href = 'https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700&display=swap';
             link.media = 'print';
             link.onload = function () {
               this.media = 'all';

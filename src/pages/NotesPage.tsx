@@ -361,7 +361,7 @@ export function NotesPage() {
                 <article
                   key={note.id}
                   id={note.id}
-                  className="classical-frame rounded-md overflow-hidden scroll-mt-20"
+                  className="cv-card classical-frame rounded-md overflow-hidden scroll-mt-20"
                 >
                   {/* Card Header */}
                   <div className="px-4 py-3.5 sm:px-5 bg-[var(--bg-subtle)]/40 flex items-start justify-between gap-3">

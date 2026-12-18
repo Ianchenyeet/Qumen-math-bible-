@@ -496,7 +496,7 @@ export function BrowsePage() {
                 onFocus={() => {
                   if (!lowDataMode) void fetchVolumeMap(item.volume).catch(() => {});
                 }}
-                className={`group block classical-frame rounded-r-md border-l-[3px] ${accentColor} p-4 hover:border-[var(--mineral-blue)] ${
+                className={`cv-card group block classical-frame rounded-r-md border-l-[3px] ${accentColor} p-4 hover:border-[var(--mineral-blue)] ${
                   lowDataMode ? '' : 'hover:-translate-y-[1px]'
                 } transition-all`}
               >

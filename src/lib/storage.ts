@@ -52,7 +52,7 @@ export function applyLowDataMode(enabled: boolean): void {
       link.id = 'qumen-google-fonts';
       link.rel = 'stylesheet';
       link.href =
-        'https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&family=Noto+Serif+TC:wght@400;500;600;700&display=swap';
+        'https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700&display=swap';
       link.media = 'print';
       link.onload = () => {
         link.media = 'all';

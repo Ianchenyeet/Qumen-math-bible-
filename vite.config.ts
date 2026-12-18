@@ -7,11 +7,19 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
-        manualChunks: {
-          'react-vendor': ['react', 'react-dom', 'react-router-dom'],
-          katex: ['katex'],
-          markdown: ['marked'],
-          icons: ['lucide-react'],
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return;
+          if (
+            id.includes('/node_modules/react/') ||
+            id.includes('/node_modules/react-dom/') ||
+            id.includes('/node_modules/scheduler/') ||
+            id.includes('/node_modules/react-router')
+          ) {
+            return 'react-vendor';
+          }
+          if (id.includes('/node_modules/katex/')) return 'katex';
+          if (id.includes('/node_modules/marked/')) return 'markdown';
+          if (id.includes('/node_modules/lucide-react/')) return 'icons';
         },
       },
     },

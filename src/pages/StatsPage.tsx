@@ -1,7 +1,8 @@
-import { useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertCircle, Bookmark, CheckCircle2, Download, Shuffle, Trash2, Upload } from 'lucide-react';
+import { AlertCircle, Bookmark, CheckCircle2, Download, Shuffle, Trash2, Upload, WifiOff } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { checkOfflineCacheStatus, downloadAllOfflineData } from '../lib/dataLoader';
 import { exportProgressJson, validateImportedProgress } from '../lib/storage';
 
 export function StatsPage() {
@@ -16,6 +17,40 @@ export function StatsPage() {
   } = useApp();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [offlineStatus, setOfflineStatus] = useState<{
+    cachedCount: number;
+    total: number;
+    isComplete: boolean;
+  } | null>(null);
+  const [offlineProgress, setOfflineProgress] = useState<{ done: number; total: number } | null>(null);
+  const offlineSupported = typeof window !== 'undefined' && 'caches' in window;
+
+  useEffect(() => {
+    if (!offlineSupported) return;
+    checkOfflineCacheStatus().then(setOfflineStatus);
+  }, [offlineSupported]);
+
+  const handleDownloadOffline = async () => {
+    if (!offlineSupported || offlineProgress) return;
+    setOfflineProgress({ done: 0, total: 5 });
+    try {
+      const res = await downloadAllOfflineData((done, total) => {
+        setOfflineProgress({ done, total });
+      });
+      setOfflineStatus({ cachedCount: res.cachedCount, total: res.total, isComplete: true });
+      setNotice({
+        type: 'ok',
+        text: '已將全部三冊 2,391 題與 64 條數 A 重點快取至本機，斷網時也能完整刷題！',
+      });
+    } catch (err) {
+      setNotice({
+        type: 'err',
+        text: err instanceof Error ? err.message : '離線快取下載失敗，請確認網路連線後重試。',
+      });
+    } finally {
+      setOfflineProgress(null);
+    }
+  };
 
   const summary = useMemo(() => {
     const total = indexData?.stats.originalCount ?? 797;
@@ -194,6 +229,54 @@ export function StatsPage() {
             {notice.text}
           </div>
         )}
+      </div>
+
+      {/* Offline Full-Library Cache */}
+      <div className="classical-frame rounded-md p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-serif-tc font-bold flex items-center gap-2">
+            <WifiOff className="w-4 h-4 text-[var(--mineral-blue)]" />
+            <span>離線題庫快取（斷網也能刷題）</span>
+          </h2>
+          {offlineStatus && (
+            <span
+              className={`text-xs font-serif-tc px-2 py-0.5 rounded-sm border ${
+                offlineStatus.isComplete
+                  ? 'border-[var(--jade-green)]/40 bg-[var(--jade-green)]/10 text-[var(--jade-green)]'
+                  : 'border-[var(--border-ink)] bg-[var(--bg-subtle)] text-[var(--text-muted)]'
+              }`}
+            >
+              {offlineStatus.isComplete
+                ? `已完整快取（${offlineStatus.cachedCount}/${offlineStatus.total}）`
+                : `尚未完整快取（${offlineStatus.cachedCount}/${offlineStatus.total}）`}
+            </span>
+          )}
+        </div>
+        <p className="text-xs text-[var(--text-muted)] leading-relaxed">
+          將全部第一至三冊 2,391 題與 64 條重點預先下載至本機瀏覽器快取（壓縮後不到 1 MB），之後搭捷運、地下室或考場外斷網皆可完整瀏覽、抽卷與看解析。
+        </p>
+        <div className="flex flex-wrap items-center gap-3 pt-1">
+          <button
+            type="button"
+            disabled={!offlineSupported || Boolean(offlineProgress)}
+            onClick={handleDownloadOffline}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-sm bg-[var(--jade-green)] hover:opacity-90 disabled:opacity-50 text-[#faf7f0] text-sm font-serif-tc cursor-pointer disabled:cursor-not-allowed"
+          >
+            <Download className="w-4 h-4" />
+            <span>
+              {offlineProgress
+                ? `下載中 ${offlineProgress.done}/${offlineProgress.total}…`
+                : offlineStatus?.isComplete
+                  ? '更新離線題庫'
+                  : '一鍵下載離線題庫'}
+            </span>
+          </button>
+          {!offlineSupported && (
+            <span className="text-xs text-[var(--text-muted)]">
+              目前瀏覽器環境不支援離線快取儲存。
+            </span>
+          )}
+        </div>
       </div>
 
       {/* Chapter Breakdown */}
