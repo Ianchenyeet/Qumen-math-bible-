@@ -52,11 +52,10 @@ export interface IndexItem {
   topics: string[];
   keywords: string[];
   difficulty: number;
-  needsReview: boolean;
-  hasSvg: boolean;
+  needsReview?: boolean;
+  hasSvg?: boolean;
   variantTitles: string[];
   preview: string;
-  searchText: string;
 }
 
 export interface IndexData {

@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import katex from 'katex';
 
 interface MathPreviewProps {
@@ -46,7 +46,10 @@ function renderPreviewHtml(raw: string): string {
   return result;
 }
 
-export function MathPreview({ content, className = '' }: MathPreviewProps) {
+export const MathPreview = memo(function MathPreview({
+  content,
+  className = '',
+}: MathPreviewProps) {
   const html = useMemo(() => renderPreviewHtml(content), [content]);
 
   return (
@@ -55,4 +58,4 @@ export function MathPreview({ content, className = '' }: MathPreviewProps) {
       dangerouslySetInnerHTML={{ __html: html }}
     />
   );
-}
+});

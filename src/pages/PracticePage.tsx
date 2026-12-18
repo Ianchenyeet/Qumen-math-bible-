@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
@@ -23,8 +23,11 @@ import { ExamPrintSheet, type PrintMode } from '../components/ExamPrintSheet';
 import { FillBlankInput } from '../components/FillBlankInput';
 import { NetworkErrorCard, PageSkeleton } from '../components/LoadingSkeleton';
 import { MathContent } from '../components/MathContent';
-import { ScratchpadCanvas } from '../components/ScratchpadCanvas';
 import { SealStamp } from '../components/SealStamp';
+
+const ScratchpadCanvas = lazy(() =>
+  import('../components/ScratchpadCanvas').then((m) => ({ default: m.ScratchpadCanvas }))
+);
 import { useApp } from '../context/AppContext';
 import { fetchQuestionById, fetchVolumeMap } from '../lib/dataLoader';
 import {
@@ -908,7 +911,15 @@ export function PracticePage() {
                       </button>
                       {openScratchpads.has(item.key) && (
                         <div className="mt-2">
-                          <ScratchpadCanvas />
+                          <Suspense
+                            fallback={
+                              <div className="p-4 text-xs font-serif-tc text-[var(--text-muted)]">
+                                載入計算紙中⋯⋯
+                              </div>
+                            }
+                          >
+                            <ScratchpadCanvas />
+                          </Suspense>
                         </div>
                       )}
                     </div>

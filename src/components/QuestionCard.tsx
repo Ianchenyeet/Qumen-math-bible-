@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertCircle,
@@ -21,8 +21,11 @@ import { getFillSpec, gradeFillBlanks } from '../lib/grading';
 import type { Question, QuestionSection } from '../types/question';
 import { FillBlankInput } from './FillBlankInput';
 import { MathContent } from './MathContent';
-import { ScratchpadCanvas } from './ScratchpadCanvas';
 import { SealStamp } from './SealStamp';
+
+const ScratchpadCanvas = lazy(() =>
+  import('./ScratchpadCanvas').then((m) => ({ default: m.ScratchpadCanvas }))
+);
 
 export type VersionKey = 'original' | 'A' | 'B';
 
@@ -497,7 +500,17 @@ export function QuestionCard({
         </div>
 
         {/* Collapsible Panels */}
-        {showScratchpad && <ScratchpadCanvas />}
+        {showScratchpad && (
+          <Suspense
+            fallback={
+              <div className="p-4 text-xs font-serif-tc text-[var(--text-muted)]">
+                載入計算紙中⋯⋯
+              </div>
+            }
+          >
+            <ScratchpadCanvas />
+          </Suspense>
+        )}
 
         {showTip && question.teacherTip && (
           <div className="p-4 rounded-r-md border border-[var(--border-ink)] border-l-[3px] border-l-[var(--gold-ochre)] bg-[var(--bg-subtle)]/40">

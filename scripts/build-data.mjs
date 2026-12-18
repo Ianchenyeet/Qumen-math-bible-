@@ -469,25 +469,24 @@ function main() {
   const chapters = [...chaptersSet];
   const questionTypes = [...questionTypesSet];
 
-  const indexItems = questions.map((q) => ({
-    id: q.id,
-    sourceNumber: q.sourceNumber,
-    volume: q.volume,
-    chapter: q.chapter,
-    questionType: q.questionType,
-    category: q.category,
-    topics: q.topics,
-    keywords: q.keywords,
-    difficulty: q.difficulty,
-    needsReview: q.needsReview,
-    hasSvg: q.hasSvg,
-    variantTitles: q.variants.map((v) => v.title),
-    preview: toMathPreview(q.original.stem, 160),
-    searchText: [
-      toSearchSnippet(q.original.stem, 240),
-      ...q.variants.map((v) => v.title),
-    ].join(' '),
-  }));
+  const indexItems = questions.map((q) => {
+    const item = {
+      id: q.id,
+      sourceNumber: q.sourceNumber,
+      volume: q.volume,
+      chapter: q.chapter,
+      questionType: q.questionType,
+      category: q.category,
+      topics: q.topics,
+      keywords: q.keywords,
+      difficulty: q.difficulty,
+      variantTitles: q.variants.map((v) => v.title),
+      preview: toMathPreview(q.original.stem, 160),
+    };
+    if (q.needsReview) item.needsReview = true;
+    if (q.hasSvg) item.hasSvg = true;
+    return item;
+  });
 
   fs.mkdirSync(OUTPUT_DIR, { recursive: true });
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
@@ -19,6 +19,7 @@ import { NetworkErrorCard, PageSkeleton } from '../components/LoadingSkeleton';
 import { MathPreview } from '../components/MathPreview';
 import { SealStamp } from '../components/SealStamp';
 import { useApp } from '../context/AppContext';
+import { fetchVolumeMap } from '../lib/dataLoader';
 import type { StatusFilter } from '../types/question';
 
 const STATUS_LABELS: Record<StatusFilter, string> = {
@@ -34,6 +35,8 @@ export function BrowsePage() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [query, setQuery] = useState(() => searchParams.get('q') ?? '');
+  const deferredQuery = useDeferredValue(query);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const [volumeFilter, setVolumeFilter] = useState<string>('all');
   const [chapterFilter, setChapterFilter] = useState<string>(
     () => searchParams.get('chapter') ?? 'all'
@@ -59,6 +62,42 @@ export function BrowsePage() {
     }
   }, [searchParams]);
 
+  // Press '/' to focus search bar
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      e.preventDefault();
+      searchInputRef.current?.focus();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const searchIndexMap = useMemo(() => {
+    const map = new Map<string, string>();
+    if (!indexData) return map;
+    for (const item of indexData.items) {
+      map.set(
+        item.id,
+        [
+          item.id,
+          String(item.sourceNumber),
+          item.chapter,
+          item.category,
+          item.preview,
+          ...item.variantTitles,
+          ...item.topics,
+          ...item.keywords,
+        ]
+          .join(' ')
+          .toLowerCase()
+      );
+    }
+    return map;
+  }, [indexData]);
+
   const availableChapters = useMemo(() => {
     if (!indexData) return [];
     if (volumeFilter === 'all') return indexData.chapters;
@@ -78,7 +117,7 @@ export function BrowsePage() {
 
   const filteredItems = useMemo(() => {
     if (!indexData) return [];
-    const q = query.trim().toLowerCase();
+    const q = deferredQuery.trim().toLowerCase();
 
     return indexData.items.filter((item) => {
       if (volumeFilter !== 'all' && String(item.volume) !== volumeFilter) return false;
@@ -99,17 +138,7 @@ export function BrowsePage() {
       if (statusFilter === 'bookmarked' && !st?.bookmarked) return false;
 
       if (q) {
-        const haystack = [
-          item.id,
-          String(item.sourceNumber),
-          item.chapter,
-          item.category,
-          item.searchText,
-          ...item.topics,
-          ...item.keywords,
-        ]
-          .join(' ')
-          .toLowerCase();
+        const haystack = searchIndexMap.get(item.id) ?? '';
         if (!haystack.includes(q)) return false;
       }
 
@@ -117,7 +146,8 @@ export function BrowsePage() {
     });
   }, [
     indexData,
-    query,
+    deferredQuery,
+    searchIndexMap,
     volumeFilter,
     chapterFilter,
     typeFilter,
@@ -207,13 +237,14 @@ export function BrowsePage() {
         <div className="relative flex-1">
           <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
+            ref={searchInputRef}
             type="text"
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
               setPage(1);
             }}
-            placeholder="檢索題號（如 122a、V2-189）、題幹、考點或關鍵字⋯⋯"
+            placeholder="檢索題號（如 122a、V2-189）、題幹、考點或關鍵字（按 / 快速搜尋）⋯⋯"
             className="w-full pl-10 pr-4 py-2.5 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-card)] text-sm text-[var(--text-ink)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--mineral-blue)]"
           />
         </div>
@@ -459,6 +490,12 @@ export function BrowsePage() {
                 key={item.id}
                 to={`/q/${encodeURIComponent(item.id)}`}
                 state={{ filteredIds }}
+                onMouseEnter={() => {
+                  if (!lowDataMode) void fetchVolumeMap(item.volume).catch(() => {});
+                }}
+                onFocus={() => {
+                  if (!lowDataMode) void fetchVolumeMap(item.volume).catch(() => {});
+                }}
                 className={`group block classical-frame rounded-r-md border-l-[3px] ${accentColor} p-4 hover:border-[var(--mineral-blue)] ${
                   lowDataMode ? '' : 'hover:-translate-y-[1px]'
                 } transition-all`}
