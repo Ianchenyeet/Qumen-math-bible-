@@ -17,6 +17,9 @@ const PracticePage = lazy(() =>
 const StatsPage = lazy(() =>
   import('./pages/StatsPage').then((m) => ({ default: m.StatsPage }))
 );
+const ApiDocsPage = lazy(() =>
+  import('./pages/ApiDocsPage').then((m) => ({ default: m.ApiDocsPage }))
+);
 
 export function App() {
   return (
@@ -30,6 +33,7 @@ export function App() {
               <Route path="/q/:id" element={<QuestionPage />} />
               <Route path="/practice" element={<PracticePage />} />
               <Route path="/stats" element={<StatsPage />} />
+              <Route path="/api-docs" element={<ApiDocsPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </Suspense>

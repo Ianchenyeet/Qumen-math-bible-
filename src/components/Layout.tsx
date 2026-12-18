@@ -137,11 +137,20 @@ export function Layout({ children }: { children: ReactNode }) {
           <p className="font-serif-tc tracking-wide text-[var(--text-ink)]">
             原題來源：瞿基德老師《瞿門秘笈》，經老師授權公開分享
           </p>
-          <p className="tracking-wide tabular-nums">
-            共收錄 {indexData?.stats.originalCount ?? 797} 題原題 ·{' '}
-            {indexData?.stats.variantCount ?? 1594} 題變體（總計{' '}
-            {indexData?.stats.totalCount ?? 2391} 題）· {indexData?.stats.noteCount ?? 64}{' '}
-            條數 A 核心重點整理
+          <p className="tracking-wide tabular-nums flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
+            <span>
+              共收錄 {indexData?.stats.originalCount ?? 797} 題原題 ·{' '}
+              {indexData?.stats.variantCount ?? 1594} 題變體（總計{' '}
+              {indexData?.stats.totalCount ?? 2391} 題）· {indexData?.stats.noteCount ?? 64}{' '}
+              條數 A 核心重點整理
+            </span>
+            <span>·</span>
+            <Link
+              to="/api-docs"
+              className="text-[var(--mineral-blue)] hover:underline font-serif-tc"
+            >
+              AI / MCP 串接
+            </Link>
           </p>
         </div>
       </footer>

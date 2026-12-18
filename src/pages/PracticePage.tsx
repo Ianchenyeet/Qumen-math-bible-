@@ -16,6 +16,8 @@ import {
   PenTool,
   Play,
   PlusCircle,
+  Share2,
+  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
@@ -29,7 +31,7 @@ const ScratchpadCanvas = lazy(() =>
   import('../components/ScratchpadCanvas').then((m) => ({ default: m.ScratchpadCanvas }))
 );
 import { useApp } from '../context/AppContext';
-import { fetchQuestionById, fetchVolumeMap } from '../lib/dataLoader';
+import { fetchQuestionById, fetchVolumeMap, inferVolumeFromId } from '../lib/dataLoader';
 import {
   computeExamScore100,
   getFillSpec,
@@ -118,6 +120,8 @@ export function PracticePage() {
   const [openScratchpads, setOpenScratchpads] = useState<Set<string>>(new Set());
   const [timerPaused, setTimerPaused] = useState<boolean>(false);
   const [timeUpNotified, setTimeUpNotified] = useState<boolean>(false);
+  const [copiedExamLink, setCopiedExamLink] = useState<boolean>(false);
+  const [copiedAiKey, setCopiedAiKey] = useState<string | null>(null);
   const [printMode, setPrintMode] = useState<PrintMode>(null);
 
   useEffect(() => {
@@ -131,6 +135,52 @@ export function PracticePage() {
       setStatusPool(pool);
       setHomeTab('new');
     }
+  }, [searchParams]);
+
+  // Auto-open shared exam link: /practice?items=V1-022:original,V2-101:A&title=...
+  useEffect(() => {
+    const itemsParam = searchParams.get('items');
+    if (!itemsParam || !itemsParam.trim()) return;
+
+    const tokens = itemsParam
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .slice(0, 50);
+    if (tokens.length === 0) return;
+
+    const sharedItems: ExamItemRecord[] = [];
+    for (const tok of tokens) {
+      const [rawId, rawVer] = tok.split(':');
+      const qId = (rawId ?? '').trim();
+      const vol = inferVolumeFromId(qId);
+      if (!qId || !vol) continue;
+      const version: ExamItemVersion =
+        rawVer === 'A' || rawVer === 'B' ? rawVer : 'original';
+      sharedItems.push({
+        key: `${qId}#${version}`,
+        questionId: qId,
+        volume: vol,
+        chapter: '',
+        version,
+      });
+    }
+    if (sharedItems.length === 0) return;
+
+    const sharedTitle =
+      searchParams.get('title') || `分享模擬試卷（${sharedItems.length} 題）`;
+    const newExam: ExamRecord = {
+      id: `EXAM-SHARED-${Date.now()}`,
+      title: sharedTitle,
+      createdAt: Date.now(),
+      status: 'in_progress',
+      includeVariants: true,
+      volumes: [...new Set(sharedItems.map((i) => i.volume))],
+      chapters: [],
+      items: sharedItems,
+    };
+    saveExam(newExam);
+    setActiveExamId(newExam.id);
   }, [searchParams]);
 
   const activeExam = useMemo(
@@ -465,6 +515,57 @@ export function PracticePage() {
     });
   };
 
+  const handleShareExam = async () => {
+    if (!activeExam) return;
+    const itemsParam = activeExam.items.map((i) => `${i.questionId}:${i.version}`).join(',');
+    const url = `${window.location.origin}/practice?items=${encodeURIComponent(
+      itemsParam
+    )}&title=${encodeURIComponent(activeExam.title)}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedExamLink(true);
+      window.setTimeout(() => setCopiedExamLink(false), 2000);
+    } catch {
+      window.prompt('複製分享考卷連結：', url);
+    }
+  };
+
+  const handleCopyItemForAi = async (item: ExamItemRecord, q: Question, sec: QuestionSection) => {
+    const url = `${window.location.origin}/q/${encodeURIComponent(q.id)}${
+      item.version !== 'original' ? `?v=${item.version}` : ''
+    }`;
+    const opts =
+      sec.options && sec.options.length > 0
+        ? `\n選項：\n${sec.options.map((o) => `(${o.label}) ${o.content}`).join('\n')}`
+        : '';
+    const myAns =
+      sec.interactiveMode === 'single' || sec.interactiveMode === 'multi'
+        ? `我的選擇：${(item.userChoice ?? []).join(', ') || '未作答'}`
+        : sec.interactiveMode === 'proof'
+          ? `我的證明筆記：${item.userText || '未作答'}`
+          : `我的填入：${(item.userBlanks ?? []).join(' / ') || '未作答'}`;
+
+    const promptText = [
+      `請幫我檢討這題《瞿門秘笈》題目（${q.id} · ${versionLabel(item.version)}｜${q.chapter}）：`,
+      `題目連結：${url}`,
+      `題幹：\n${sec.stem}${opts}`,
+      myAns,
+      `參考答案：${sec.answer}`,
+      sec.explanation ? `參考解析：\n${sec.explanation}` : '',
+      '請針對我的作答指出可能盲點並講解關鍵步驟。',
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+
+    try {
+      await navigator.clipboard.writeText(promptText);
+      setCopiedAiKey(item.key);
+      window.setTimeout(() => setCopiedAiKey(null), 2000);
+    } catch {
+      window.prompt('複製給 AI 的提問內容：', promptText);
+    }
+  };
+
   if (indexLoading) {
     return <PageSkeleton cards={4} />;
   }
@@ -541,6 +642,23 @@ export function PracticePage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleShareExam}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-card)] hover:bg-[var(--bg-subtle)] text-xs font-serif-tc cursor-pointer"
+                >
+                  {copiedExamLink ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-[var(--jade-green)]" />
+                      <span className="text-[var(--jade-green)] font-semibold">已複製考卷連結</span>
+                    </>
+                  ) : (
+                    <>
+                      <Share2 className="w-3.5 h-3.5 text-[var(--gold-ochre)]" />
+                      <span>分享考卷</span>
+                    </>
+                  )}
+                </button>
                 <button
                   type="button"
                   onClick={() => triggerPrint('questions')}
@@ -1051,6 +1169,26 @@ export function PracticePage() {
                           >
                             <AlertCircle className="w-3.5 h-3.5" />
                             <span>{globalStatus.wrong ? '在錯題本中' : '收入錯題本'}</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => void handleCopyItemForAi(item, q, sec)}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-sm border border-[var(--border-ink)] text-xs font-serif-tc text-[var(--text-muted)] hover:text-[var(--text-ink)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+                          >
+                            {copiedAiKey === item.key ? (
+                              <>
+                                <Check className="w-3.5 h-3.5 text-[var(--jade-green)]" />
+                                <span className="text-[var(--jade-green)] font-semibold">
+                                  已複製 AI 提問
+                                </span>
+                              </>
+                            ) : (
+                              <>
+                                <Sparkles className="w-3.5 h-3.5 text-[var(--gold-ochre)]" />
+                                <span>複製給 AI 講解</span>
+                              </>
+                            )}
                           </button>
                         </div>
 

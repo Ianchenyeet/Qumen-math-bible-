@@ -14,6 +14,7 @@ import {
   RotateCcw,
   ScrollText,
   Share2,
+  Sparkles,
   Star,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
@@ -54,6 +55,7 @@ export function QuestionCard({
   const [showExplanation, setShowExplanation] = useState(false);
   const [showScratchpad, setShowScratchpad] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [copiedAi, setCopiedAi] = useState(false);
 
   useEffect(() => {
     setActiveVersion(initialVersion);
@@ -78,6 +80,34 @@ export function QuestionCard({
       window.setTimeout(() => setCopiedLink(false), 2000);
     } catch {
       window.prompt('複製此題連結：', url);
+    }
+  };
+
+  const handleCopyForAi = async () => {
+    const suffix = activeVersion !== 'original' ? `?v=${activeVersion}` : '';
+    const url = `${window.location.origin}/q/${encodeURIComponent(question.id)}${suffix}`;
+    const verLabel = activeVersion === 'original' ? '原題' : `變體 ${activeVersion}`;
+    const opts =
+      currentSection.options && currentSection.options.length > 0
+        ? `\n選項：\n${currentSection.options.map((o) => `(${o.label}) ${o.content}`).join('\n')}`
+        : '';
+    const promptText = [
+      `請協助講解這題高中數學《瞿門秘笈》題目（${question.id} · ${verLabel}｜${question.chapter}）：`,
+      `題目連結：${url}`,
+      `題幹：\n${currentSection.stem}${opts}`,
+      `參考答案：${currentSection.answer}`,
+      currentSection.explanation ? `參考解析：\n${currentSection.explanation}` : '',
+      '請用循序漸進的方式帶我理解這題的解題關鍵。',
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+
+    try {
+      await navigator.clipboard.writeText(promptText);
+      setCopiedAi(true);
+      window.setTimeout(() => setCopiedAi(false), 2000);
+    } catch {
+      window.prompt('複製給 AI 的提問內容：', promptText);
     }
   };
 
@@ -598,6 +628,24 @@ export function QuestionCard({
         </button>
 
         <div className="ml-auto flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleCopyForAi}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-xs font-serif-tc border border-[var(--border-ink)] text-[var(--text-muted)] hover:text-[var(--text-ink)] hover:bg-[var(--bg-card)] transition-colors cursor-pointer"
+          >
+            {copiedAi ? (
+              <>
+                <Check className="w-3.5 h-3.5 text-[var(--jade-green)]" />
+                <span className="text-[var(--jade-green)] font-semibold">已複製 AI 提問</span>
+              </>
+            ) : (
+              <>
+                <Sparkles className="w-3.5 h-3.5 text-[var(--gold-ochre)]" />
+                <span>複製給 AI 講解</span>
+              </>
+            )}
+          </button>
+
           <button
             type="button"
             onClick={handleCopyShareLink}
