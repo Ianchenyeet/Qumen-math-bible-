@@ -32,6 +32,7 @@ export function StatsPage() {
     notesProgress,
     examHistory,
     bossProgress,
+    bossSignature,
     allBossesCleared,
     goldTheme,
     toggleGoldTheme,
@@ -174,7 +175,13 @@ export function StatsPage() {
           `偵測到 ${qCount} 筆題庫紀錄、${nCount} 筆重點紀錄與 ${eCount} 份考卷紀錄。按「確定」合併至現有進度，按「取消」則略過。`
         )
       ) {
-        mergeProgress(valid.progress, valid.notesProgress, valid.examHistory, valid.bossProgress);
+        mergeProgress(
+          valid.progress,
+          valid.notesProgress,
+          valid.examHistory,
+          valid.bossProgress,
+          valid.bossSignature
+        );
         setNotice({
           type: 'ok',
           text: `成功匯入並合併 ${qCount} 筆題庫紀錄、${nCount} 筆重點紀錄與 ${eCount} 份考卷紀錄。`,
@@ -443,7 +450,9 @@ export function StatsPage() {
         <div className="flex flex-wrap items-center gap-3 pt-1">
           <button
             type="button"
-            onClick={() => exportProgressJson(progress, notesProgress, examHistory, bossProgress)}
+            onClick={() =>
+              exportProgressJson(progress, notesProgress, examHistory, bossProgress, bossSignature)
+            }
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-sm bg-[var(--mineral-blue)] hover:opacity-90 text-[#faf7f0] text-sm font-serif-tc cursor-pointer"
           >
             <Download className="w-4 h-4" />

@@ -12,11 +12,69 @@ const PROGRESS_KEY = 'qumen_progress_v1';
 const NOTES_PROGRESS_KEY = 'qumen_notes_progress_v1';
 const EXAM_HISTORY_KEY = 'qumen_exam_history_v1';
 const BOSS_PROGRESS_KEY = 'qumen_boss_progress_v1';
+const BOSS_CLIENT_TOKEN_KEY = 'qumen_boss_client_token';
+const BOSS_SIGNATURE_KEY = 'qumen_boss_signature_v1';
 const GOLD_THEME_KEY = 'qumen_gold_theme';
 const LOW_DATA_KEY = 'qumen_low_data';
 const MAX_EXAM_HISTORY = 30;
 
 export type BossProgressMap = Record<string, { solvedAt: number }>;
+
+export interface BossSignatureRecord {
+  clientToken: string;
+  name: string;
+  rank: number;
+  clearedAt: number;
+}
+
+export function getOrCreateBossClientToken(): string {
+  try {
+    const existing = localStorage.getItem(BOSS_CLIENT_TOKEN_KEY);
+    if (existing && existing.length >= 8) return existing;
+    const token =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `qm-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+    localStorage.setItem(BOSS_CLIENT_TOKEN_KEY, token);
+    return token;
+  } catch {
+    return `qm-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+  }
+}
+
+export function loadBossSignature(): BossSignatureRecord | null {
+  try {
+    const raw = localStorage.getItem(BOSS_SIGNATURE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (
+      parsed &&
+      typeof parsed === 'object' &&
+      typeof parsed.clientToken === 'string' &&
+      typeof parsed.name === 'string' &&
+      typeof parsed.rank === 'number' &&
+      typeof parsed.clearedAt === 'number'
+    ) {
+      return parsed as BossSignatureRecord;
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+export function saveBossSignature(sig: BossSignatureRecord | null): void {
+  try {
+    if (!sig) {
+      localStorage.removeItem(BOSS_SIGNATURE_KEY);
+    } else {
+      localStorage.setItem(BOSS_SIGNATURE_KEY, JSON.stringify(sig));
+      localStorage.setItem(BOSS_CLIENT_TOKEN_KEY, sig.clientToken);
+    }
+  } catch {
+    // ignore
+  }
+}
 
 export function loadBossProgress(): BossProgressMap {
   try {
@@ -222,6 +280,7 @@ export interface ImportedBackup {
   notesProgress: NotesProgressMap;
   examHistory: ExamRecord[];
   bossProgress: BossProgressMap;
+  bossSignature: BossSignatureRecord | null;
 }
 
 export function validateImportedProgress(data: unknown): ImportedBackup | null {
@@ -300,11 +359,30 @@ export function validateImportedProgress(data: unknown): ImportedBackup | null {
     }
   }
 
+  let cleanedSig: BossSignatureRecord | null = null;
+  if (obj.bossSignature && typeof obj.bossSignature === 'object' && !Array.isArray(obj.bossSignature)) {
+    const s = obj.bossSignature as Record<string, unknown>;
+    if (
+      typeof s.clientToken === 'string' &&
+      typeof s.name === 'string' &&
+      typeof s.rank === 'number' &&
+      typeof s.clearedAt === 'number'
+    ) {
+      cleanedSig = {
+        clientToken: s.clientToken,
+        name: s.name,
+        rank: s.rank,
+        clearedAt: s.clearedAt,
+      };
+    }
+  }
+
   return {
     progress: cleaned,
     notesProgress: cleanedNotes,
     examHistory: cleanedExams,
     bossProgress: cleanedBoss,
+    bossSignature: cleanedSig,
   };
 }
 
@@ -312,16 +390,18 @@ export function exportProgressJson(
   progress: UserProgressMap,
   notesProgress: NotesProgressMap = {},
   examHistory: ExamRecord[] = [],
-  bossProgress: BossProgressMap = {}
+  bossProgress: BossProgressMap = {},
+  bossSignature: BossSignatureRecord | null = null
 ): void {
   const payload = {
     app: 'qumen-math',
-    version: 4,
+    version: 5,
     exportedAt: new Date().toISOString(),
     progress,
     notesProgress,
     examHistory,
     bossProgress,
+    ...(bossSignature ? { bossSignature } : {}),
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);

@@ -9,14 +9,17 @@ import {
   getSavedTheme,
   hasExplicitLowDataPreference,
   loadBossProgress,
+  loadBossSignature,
   loadExamHistory,
   loadNotesProgress,
   loadProgress,
   saveBossProgress,
+  saveBossSignature,
   saveExamHistory,
   saveNotesProgress,
   saveProgress,
   type BossProgressMap,
+  type BossSignatureRecord,
 } from '../lib/storage';
 import type {
   ExamRecord,
@@ -42,6 +45,8 @@ interface AppContextValue {
   notesProgress: NotesProgressMap;
   examHistory: ExamRecord[];
   bossProgress: BossProgressMap;
+  bossSignature: BossSignatureRecord | null;
+  recordBossSignature: (sig: BossSignatureRecord) => void;
   allBossesCleared: boolean;
   goldTheme: boolean;
   toggleGoldTheme: () => void;
@@ -54,13 +59,15 @@ interface AppContextValue {
     next: UserProgressMap,
     nextNotes?: NotesProgressMap,
     nextExams?: ExamRecord[],
-    nextBoss?: BossProgressMap
+    nextBoss?: BossProgressMap,
+    nextSig?: BossSignatureRecord | null
   ) => void;
   mergeProgress: (
     incoming: UserProgressMap,
     incomingNotes?: NotesProgressMap,
     incomingExams?: ExamRecord[],
-    incomingBoss?: BossProgressMap
+    incomingBoss?: BossProgressMap,
+    incomingSig?: BossSignatureRecord | null
   ) => void;
   clearProgress: () => void;
 }
@@ -80,6 +87,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [notesProgress, setNotesProgress] = useState<NotesProgressMap>(() => loadNotesProgress());
   const [examHistory, setExamHistory] = useState<ExamRecord[]>(() => loadExamHistory());
   const [bossProgress, setBossProgress] = useState<BossProgressMap>(() => loadBossProgress());
+  const [bossSignature, setBossSignature] = useState<BossSignatureRecord | null>(() =>
+    loadBossSignature()
+  );
   const [goldTheme, setGoldTheme] = useState<boolean>(() => getSavedGoldTheme());
   const allBossesCleared = Object.keys(bossProgress).length >= 5;
 
@@ -263,12 +273,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const recordBossSignature = useCallback((sig: BossSignatureRecord) => {
+    saveBossSignature(sig);
+    setBossSignature(sig);
+  }, []);
+
   const replaceProgress = useCallback(
     (
       next: UserProgressMap,
       nextNotes: NotesProgressMap = {},
       nextExams: ExamRecord[] = [],
-      nextBoss: BossProgressMap = {}
+      nextBoss: BossProgressMap = {},
+      nextSig: BossSignatureRecord | null = null
     ) => {
       saveProgress(next);
       setProgress(next);
@@ -278,6 +294,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setExamHistory(nextExams);
       saveBossProgress(nextBoss);
       setBossProgress(nextBoss);
+      saveBossSignature(nextSig);
+      setBossSignature(nextSig);
     },
     []
   );
@@ -287,7 +305,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       incoming: UserProgressMap,
       incomingNotes: NotesProgressMap = {},
       incomingExams: ExamRecord[] = [],
-      incomingBoss: BossProgressMap = {}
+      incomingBoss: BossProgressMap = {},
+      incomingSig: BossSignatureRecord | null = null
     ) => {
       setProgress((prev) => {
         const merged: UserProgressMap = { ...prev };
@@ -340,6 +359,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
           return next;
         });
       }
+
+      if (incomingSig) {
+        setBossSignature((prev) => {
+          if (prev) return prev;
+          saveBossSignature(incomingSig);
+          return incomingSig;
+        });
+      }
     },
     []
   );
@@ -353,6 +380,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setExamHistory([]);
     saveBossProgress({});
     setBossProgress({});
+    saveBossSignature(null);
+    setBossSignature(null);
     setGoldTheme(false);
     applyGoldTheme(false);
   }, []);
@@ -373,6 +402,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         notesProgress,
         examHistory,
         bossProgress,
+        bossSignature,
+        recordBossSignature,
         allBossesCleared,
         goldTheme,
         toggleGoldTheme,

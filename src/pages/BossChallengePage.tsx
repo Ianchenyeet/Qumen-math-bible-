@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -10,14 +10,21 @@ import {
   Printer,
   RotateCcw,
   Sparkles,
+  Trophy,
 } from 'lucide-react';
 import { FillBlankInput } from '../components/FillBlankInput';
 import { MathContent } from '../components/MathContent';
 import { SealStamp } from '../components/SealStamp';
 import { useApp } from '../context/AppContext';
 import { BOSS_QUESTIONS, type BossQuestion } from '../data/bossQuestions';
-import { recordGlobalSolved } from '../lib/dataLoader';
+import {
+  fetchHallOfFame,
+  recordGlobalSolved,
+  signHallOfFame,
+  type HallOfFameEntry,
+} from '../lib/dataLoader';
 import { gradeFillBlanks } from '../lib/grading';
+import { getOrCreateBossClientToken } from '../lib/storage';
 
 interface BossCardProps {
   boss: BossQuestion;
@@ -208,8 +215,88 @@ function BossCard({ boss, solvedAt, onSolved }: BossCardProps) {
 }
 
 export function BossChallengePage() {
-  const { bossProgress, markBossSolved, allBossesCleared, goldTheme, toggleGoldTheme } = useApp();
-  const [challengerName, setChallengerName] = useState('瞿門弟子');
+  const {
+    bossProgress,
+    bossSignature,
+    recordBossSignature,
+    markBossSolved,
+    allBossesCleared,
+    goldTheme,
+    toggleGoldTheme,
+  } = useApp();
+  const [challengerName, setChallengerName] = useState(() => bossSignature?.name ?? '瞿門弟子');
+  const [hallEntries, setHallEntries] = useState<HallOfFameEntry[] | null>(null);
+  const [hallAvailable, setHallAvailable] = useState(true);
+  const [signing, setSigning] = useState(false);
+  const [signNotice, setSignNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  useEffect(() => {
+    if (bossSignature) setChallengerName(bossSignature.name);
+  }, [bossSignature]);
+
+  useEffect(() => {
+    if (!allBossesCleared) return;
+    let cancelled = false;
+    fetchHallOfFame().then((res) => {
+      if (cancelled) return;
+      setHallEntries(res.entries);
+      setHallAvailable(res.available);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [allBossesCleared]);
+
+  const handleSignHallOfFame = async () => {
+    if (bossSignature || signing) return;
+    const trimmed = challengerName.trim();
+    if (!trimmed) {
+      setSignNotice({ type: 'err', text: '請先輸入您的姓名或江湖名號。' });
+      return;
+    }
+    if (
+      !window.confirm(
+        `確定要將「${trimmed}」刻入《華山論劍 · 破關英雄榜》嗎？每個本機紀錄限簽一次，送出後無法修改。`
+      )
+    ) {
+      return;
+    }
+    setSigning(true);
+    setSignNotice(null);
+    const token = getOrCreateBossClientToken();
+    const res = await signHallOfFame(token, trimmed);
+    setSigning(false);
+
+    if (res.ok && res.entry) {
+      recordBossSignature({
+        clientToken: token,
+        name: res.entry.name,
+        rank: res.entry.rank,
+        clearedAt: res.entry.clearedAt,
+      });
+      if (res.entries) setHallEntries(res.entries);
+      setSignNotice({
+        type: 'ok',
+        text: `恭喜！已將「${res.entry.name}」刻入華山英雄榜第 ${res.entry.rank} 位。`,
+      });
+    } else if (res.alreadySigned && res.entry) {
+      recordBossSignature({
+        clientToken: token,
+        name: res.entry.name,
+        rank: res.entry.rank,
+        clearedAt: res.entry.clearedAt,
+      });
+      setSignNotice({
+        type: 'err',
+        text: res.error ?? '此本機紀錄已簽過名，無法重複簽名。',
+      });
+    } else {
+      setSignNotice({
+        type: 'err',
+        text: res.error ?? '留名失敗，請稍後再試。',
+      });
+    }
+  };
 
   const solvedCount = BOSS_QUESTIONS.filter((b) => Boolean(bossProgress[b.id])).length;
   const completionDate = useMemo(() => {
@@ -319,11 +406,30 @@ export function BossChallengePage() {
               <input
                 type="text"
                 maxLength={24}
+                disabled={Boolean(bossSignature)}
                 value={challengerName}
                 onChange={(e) => setChallengerName(e.target.value)}
                 placeholder="輸入姓名或江湖名號"
-                className="px-3 py-1.5 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-subtle)]/50 text-sm text-[var(--text-ink)] focus:outline-none focus:border-[var(--gold-ochre)]"
+                className="px-3 py-1.5 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-subtle)]/50 text-sm text-[var(--text-ink)] disabled:opacity-70 focus:outline-none focus:border-[var(--gold-ochre)]"
               />
+              {bossSignature ? (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm border border-[var(--gold-ochre)]/60 bg-[var(--gold-ochre)]/15 text-[var(--gold-ochre)] text-xs font-serif-tc font-semibold">
+                  <Trophy className="w-3.5 h-3.5" />
+                  <span>
+                    已留名英雄榜 · 第 {bossSignature.rank} 位（{bossSignature.name}）
+                  </span>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  disabled={signing}
+                  onClick={handleSignHallOfFame}
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-sm bg-[var(--gold-ochre)] hover:opacity-90 disabled:opacity-50 text-[#15130f] text-xs font-serif-tc font-semibold cursor-pointer"
+                >
+                  <Trophy className="w-3.5 h-3.5" />
+                  <span>{signing ? '題名刻字中⋯' : '題名刻入華山英雄榜（限簽一次）'}</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => window.print()}
@@ -333,6 +439,17 @@ export function BossChallengePage() {
                 <span>列印／存成 PDF 破關帖</span>
               </button>
             </div>
+            {signNotice && (
+              <div
+                className={`text-xs px-3 py-2 rounded-sm border font-serif-tc ${
+                  signNotice.type === 'ok'
+                    ? 'border-[var(--jade-green)]/40 bg-[var(--jade-green)]/10 text-[var(--jade-green)]'
+                    : 'border-[var(--seal-red)]/40 bg-[var(--seal-red)]/10 text-[var(--seal-red)]'
+                }`}
+              >
+                {signNotice.text}
+              </div>
+            )}
           </div>
 
           {/* Printable Classical Certificate */}
@@ -364,6 +481,81 @@ export function BossChallengePage() {
             <div className="text-xs font-serif-tc text-[var(--text-muted)] pt-2">
               破關日期：{completionDate} · 原題與教材來源：瞿基德老師《瞿門秘笈》
             </div>
+          </div>
+
+          {/* Exclusive Hall of Fame Leaderboard (visible ONLY to allBossesCleared users) */}
+          <div className="classical-frame rounded-md p-5 space-y-3 no-print">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-ink)] pb-2.5">
+              <div className="flex items-center gap-2">
+                <Trophy className="w-4 h-4 text-[var(--gold-ochre)]" />
+                <h3 className="font-serif-tc font-bold text-base text-[var(--gold-ochre)]">
+                  華山論劍 · 破關英雄榜
+                </h3>
+              </div>
+              <span className="text-[11px] font-serif-tc text-[var(--text-muted)]">
+                僅限五絕全破者查閱 · 依破關題名先後排序 · 每個本機紀錄限簽一次
+              </span>
+            </div>
+
+            {hallEntries === null ? (
+              <p className="text-xs font-serif-tc text-[var(--text-muted)]">英雄榜載入中⋯</p>
+            ) : !hallAvailable ? (
+              <p className="text-xs font-serif-tc text-[var(--text-muted)]">
+                目前暫時無法連線至英雄榜。
+              </p>
+            ) : hallEntries.length === 0 ? (
+              <p className="text-xs font-serif-tc text-[var(--text-muted)]">
+                目前尚無豪俠題名，你就是第一位登上華山英雄榜的宗師！
+              </p>
+            ) : (
+              <div className="divide-y divide-[var(--border-ink)]/50">
+                {hallEntries.map((entry) => {
+                  const isMe =
+                    bossSignature &&
+                    entry.rank === bossSignature.rank &&
+                    entry.name === bossSignature.name;
+                  return (
+                    <div
+                      key={`${entry.rank}-${entry.clearedAt}`}
+                      className={`py-2.5 px-2 flex items-center justify-between gap-3 text-sm ${
+                        isMe ? 'bg-[var(--gold-ochre)]/12 rounded-sm' : ''
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span
+                          className={`w-12 text-xs font-mono font-bold shrink-0 ${
+                            entry.rank === 1
+                              ? 'text-[var(--gold-ochre)]'
+                              : entry.rank <= 3
+                                ? 'text-[var(--seal-red)]'
+                                : 'text-[var(--text-muted)]'
+                          }`}
+                        >
+                          第 {entry.rank} 位
+                        </span>
+                        <span className="font-serif-tc font-semibold text-[var(--text-ink)] truncate">
+                          {entry.name}
+                          {isMe && (
+                            <span className="ml-1.5 text-[11px] font-normal text-[var(--gold-ochre)]">
+                              （您）
+                            </span>
+                          )}
+                        </span>
+                      </div>
+                      <span className="text-[11px] font-mono text-[var(--text-muted)] shrink-0">
+                        {new Date(entry.clearedAt).toLocaleString('zh-TW', {
+                          year: 'numeric',
+                          month: '2-digit',
+                          day: '2-digit',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </section>
       )}

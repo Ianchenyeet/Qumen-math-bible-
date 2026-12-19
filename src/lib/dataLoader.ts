@@ -289,3 +289,65 @@ export async function recordGlobalSolved(
     return null;
   }
 }
+
+export interface HallOfFameEntry {
+  rank: number;
+  name: string;
+  clearedAt: number;
+}
+
+export interface HallOfFameResponse {
+  entries: HallOfFameEntry[];
+  total: number;
+  available: boolean;
+}
+
+export async function fetchHallOfFame(): Promise<HallOfFameResponse> {
+  try {
+    const res = await fetch('/api/hall-of-fame?cleared=5', { cache: 'no-store' });
+    if (!res.ok) return { entries: [], total: 0, available: false };
+    const data = (await res.json()) as Partial<HallOfFameResponse>;
+    return {
+      entries: Array.isArray(data.entries) ? data.entries : [],
+      total: Number(data.total ?? 0),
+      available: Boolean(data.available),
+    };
+  } catch {
+    return { entries: [], total: 0, available: false };
+  }
+}
+
+export async function signHallOfFame(
+  clientToken: string,
+  name: string
+): Promise<{
+  ok: boolean;
+  alreadySigned?: boolean;
+  error?: string;
+  entry?: HallOfFameEntry;
+  entries?: HallOfFameEntry[];
+}> {
+  try {
+    const res = await fetch('/api/hall-of-fame', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ clientToken, name }),
+    });
+    const data = (await res.json()) as {
+      ok?: boolean;
+      alreadySigned?: boolean;
+      error?: string;
+      entry?: HallOfFameEntry;
+      entries?: HallOfFameEntry[];
+    };
+    return {
+      ok: Boolean(data.ok),
+      alreadySigned: data.alreadySigned,
+      error: data.error,
+      entry: data.entry,
+      entries: data.entries,
+    };
+  } catch {
+    return { ok: false, error: '網路連線失敗，請稍後再試。' };
+  }
+}
