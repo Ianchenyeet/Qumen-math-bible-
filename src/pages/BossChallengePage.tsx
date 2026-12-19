@@ -77,6 +77,9 @@ function BossCard({ boss, solvedAt, onSolved }: BossCardProps) {
               <h2 className="font-serif-tc font-bold text-lg text-[var(--text-ink)]">
                 第 {boss.order} 關｜{boss.title}
               </h2>
+              <span className="text-xs px-2 py-0.5 rounded-sm bg-[var(--seal-red)] text-[#faf7f0] font-mono font-bold">
+                {boss.rankLabel}
+              </span>
               <span className="text-xs px-2 py-0.5 rounded-sm border border-[var(--seal-red)]/40 bg-[var(--seal-red)]/10 text-[var(--seal-red)] font-serif-tc">
                 《{boss.skill}》
               </span>
@@ -240,7 +243,7 @@ export function BossChallengePage() {
           <div className="flex items-center gap-2">
             <SealStamp text="秘境" size="sm" variant="solid" />
             <span className="text-xs font-serif-tc tracking-[0.2em] text-[var(--text-muted)]">
-              隱藏彩蛋 · 不列入平常隨機出題池
+              6★～10★ 競賽壓軸級 · 嚴格不超綱（僅限高中數 A 第一～三冊）
             </span>
           </div>
           <h1 className="font-serif-tc text-2xl sm:text-3xl font-bold tracking-wider text-[var(--text-ink)]">
@@ -271,6 +274,7 @@ export function BossChallengePage() {
                 }`}
               >
                 <span className="font-bold">{b.seal}</span>
+                <span className="font-mono text-[11px] opacity-80">{b.stars}★</span>
                 <span className="opacity-80">{done ? '已破' : '未破'}</span>
               </button>
             );
