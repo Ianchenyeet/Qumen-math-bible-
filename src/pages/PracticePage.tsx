@@ -6,11 +6,14 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ChevronUp,
   ClipboardCheck,
   Clock,
   FileDown,
   History,
+  LayoutList,
   Lightbulb,
   Pause,
   PenTool,
@@ -18,6 +21,7 @@ import {
   PlusCircle,
   Share2,
   Sparkles,
+  Square,
   Trash2,
   X,
 } from 'lucide-react';
@@ -131,12 +135,32 @@ const TIMER_PACE_META: Array<{ key: TimerPace; label: string; desc: string }> = 
   const [timerPace, setTimerPace] = useState<TimerPace>('standard');
   const [durationMinutes, setDurationMinutes] = useState<number>(0);
   const [examTitleInput, setExamTitleInput] = useState<string>('');
+  const [examViewMode, setExamViewMode] = useState<'list' | 'single'>(() => {
+    try {
+      return localStorage.getItem('qumen_exam_view_mode') === 'single' ? 'single' : 'list';
+    } catch {
+      return 'list';
+    }
+  });
+  const [currentVisiblePos, setCurrentVisiblePos] = useState<number>(0);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('qumen_exam_view_mode', examViewMode);
+    } catch {
+      // ignore
+    }
+  }, [examViewMode]);
 
   const [loadingExam, setLoadingExam] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [activeExamId, setActiveExamId] = useState<string | null>(null);
   const [questionsMap, setQuestionsMap] = useState<Map<string, Question>>(new Map());
   const [reviewFilter, setReviewFilter] = useState<ReviewFilter>('all');
+
+  useEffect(() => {
+    setCurrentVisiblePos(0);
+  }, [activeExamId, reviewFilter]);
   const [openHints, setOpenHints] = useState<Set<string>>(new Set());
   const [openExplanations, setOpenExplanations] = useState<Set<string>>(new Set());
   const [openScratchpads, setOpenScratchpads] = useState<Set<string>>(new Set());
@@ -682,6 +706,14 @@ const TIMER_PACE_META: Array<{ key: TimerPace; label: string; desc: string }> = 
         return true;
       });
 
+    const safePos = Math.min(currentVisiblePos, Math.max(0, visibleItems.length - 1));
+    const renderedItems =
+      examViewMode === 'single'
+        ? visibleItems[safePos]
+          ? [visibleItems[safePos]]
+          : []
+        : visibleItems;
+
     return (
       <>
         <div className="space-y-5 no-print">
@@ -840,6 +872,41 @@ const TIMER_PACE_META: Array<{ key: TimerPace; label: string; desc: string }> = 
               </div>
             )}
 
+            {/* View Mode Toggle + Quick Number Jump Strip */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[var(--border-ink)]/50">
+              <div className="inline-flex rounded-sm border border-[var(--border-ink)] overflow-hidden text-xs font-serif-tc">
+                <button
+                  type="button"
+                  onClick={() => setExamViewMode('list')}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 cursor-pointer transition-colors ${
+                    examViewMode === 'list'
+                      ? 'bg-[var(--mineral-blue)] text-[#faf7f0]'
+                      : 'bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-[var(--text-ink)]'
+                  }`}
+                >
+                  <LayoutList className="w-3.5 h-3.5" />
+                  <span>全部清單</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setExamViewMode('single')}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 border-l border-[var(--border-ink)] cursor-pointer transition-colors ${
+                    examViewMode === 'single'
+                      ? 'bg-[var(--mineral-blue)] text-[#faf7f0]'
+                      : 'bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-[var(--text-ink)]'
+                  }`}
+                >
+                  <Square className="w-3.5 h-3.5" />
+                  <span>逐題顯示</span>
+                </button>
+              </div>
+              {examViewMode === 'single' && visibleItems.length > 0 && (
+                <span className="text-xs font-serif-tc text-[var(--text-muted)] tabular-nums">
+                  第 <strong className="text-[var(--text-ink)]">{safePos + 1}</strong> / {visibleItems.length} 題
+                </span>
+              )}
+            </div>
+
             {/* Quick Number Jump Strip */}
             <div className="flex flex-wrap gap-1.5 pt-1">
               {activeExam.items.map((it, idx) => {
@@ -868,16 +935,35 @@ const TIMER_PACE_META: Array<{ key: TimerPace; label: string; desc: string }> = 
                   }
                 }
 
+                const isCurrentSingle =
+                  examViewMode === 'single' &&
+                  visibleItems[safePos]?.item.key === it.key;
+
                 return (
                   <button
                     key={it.key}
                     type="button"
                     onClick={() => {
-                      document
-                        .getElementById(`exam-q-${idx + 1}`)
-                        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                      if (examViewMode === 'single') {
+                        const foundPos = visibleItems.findIndex((v) => v.item.key === it.key);
+                        if (foundPos >= 0) {
+                          setCurrentVisiblePos(foundPos);
+                        } else {
+                          setReviewFilter('all');
+                          setCurrentVisiblePos(idx);
+                        }
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      } else {
+                        document
+                          .getElementById(`exam-q-${idx + 1}`)
+                          ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                      }
                     }}
-                    className={`w-7 h-7 rounded-sm border text-xs font-mono font-semibold tabular-nums cursor-pointer ${pillStyle}`}
+                    className={`w-7 h-7 rounded-sm border text-xs font-mono font-semibold tabular-nums cursor-pointer ${pillStyle} ${
+                      isCurrentSingle
+                        ? 'ring-2 ring-[var(--gold-ochre)] ring-offset-1 ring-offset-[var(--bg-card)]'
+                        : ''
+                    }`}
                   >
                     {idx + 1}
                   </button>
@@ -888,7 +974,7 @@ const TIMER_PACE_META: Array<{ key: TimerPace; label: string; desc: string }> = 
 
           {/* Question List */}
           <div className="space-y-5">
-            {visibleItems.map(({ item, idx }) => {
+            {renderedItems.map(({ item, idx }) => {
               const q = questionsMap.get(item.questionId);
               if (!q) return null;
               const sec = resolveSection(q, item.version);
@@ -1280,6 +1366,39 @@ const TIMER_PACE_META: Array<{ key: TimerPace; label: string; desc: string }> = 
               );
             })}
           </div>
+
+          {/* Single-Question Navigation Bar */}
+          {examViewMode === 'single' && visibleItems.length > 0 && (
+            <div className="classical-frame rounded-md px-4 py-3 flex items-center justify-between gap-3">
+              <button
+                type="button"
+                disabled={safePos <= 0}
+                onClick={() => {
+                  setCurrentVisiblePos((p) => Math.max(0, p - 1));
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-sm border border-[var(--border-ink)] text-xs sm:text-sm font-serif-tc text-[var(--text-ink)] hover:bg-[var(--bg-subtle)] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+              >
+                <ChevronLeft className="w-4 h-4" />
+                <span>上一題</span>
+              </button>
+              <span className="text-xs sm:text-sm font-serif-tc text-[var(--text-muted)] tabular-nums">
+                第 <strong className="text-[var(--text-ink)]">{safePos + 1}</strong> / {visibleItems.length} 題
+              </span>
+              <button
+                type="button"
+                disabled={safePos >= visibleItems.length - 1}
+                onClick={() => {
+                  setCurrentVisiblePos((p) => Math.min(visibleItems.length - 1, p + 1));
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-sm border border-[var(--border-ink)] text-xs sm:text-sm font-serif-tc text-[var(--text-ink)] hover:bg-[var(--bg-subtle)] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+              >
+                <span>下一題</span>
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          )}
 
           {/* Submit Exam Bar */}
           {!isGraded && (
