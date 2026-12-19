@@ -21,7 +21,9 @@ import {
   type GlobalStats,
 } from '../lib/dataLoader';
 import { exportProgressJson, validateImportedProgress } from '../lib/storage';
+import { getWuxiaRank } from '../lib/wuxia';
 import type { NoteItem } from '../types/question';
+import { SealStamp } from '../components/SealStamp';
 
 export function StatsPage() {
   const {
@@ -95,6 +97,8 @@ export function StatsPage() {
     const touched = Object.keys(progress).length;
     return { total, mastered, wrong, bookmarked, unseen: Math.max(0, total - touched) };
   }, [indexData, progress]);
+
+  const wuxiaRank = useMemo(() => getWuxiaRank(summary.mastered), [summary.mastered]);
 
   const notesSummary = useMemo(() => {
     const total = indexData?.stats.noteCount ?? 64;
@@ -214,6 +218,37 @@ export function StatsPage() {
             </div>
           ) : (
             <div className="text-sm font-serif-tc text-[var(--text-muted)]">暫時無法連線統計</div>
+          )}
+        </div>
+      </div>
+
+      {/* Wuxia Realm Rank */}
+      <div className="classical-frame rounded-md p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 border-l-[3px] border-l-[var(--seal-red)]">
+        <div className="flex items-center gap-3 min-w-0">
+          <SealStamp text="修為" size="md" variant="solid" />
+          <div className="min-w-0 space-y-0.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-serif-tc text-[var(--text-muted)]">江湖境界</span>
+              <span className="font-serif-tc font-bold text-base sm:text-lg text-[var(--seal-red)]">
+                {wuxiaRank.title}
+              </span>
+            </div>
+            <p className="text-xs font-serif-tc text-[var(--text-muted)]">
+              「{wuxiaRank.quote}」
+            </p>
+          </div>
+        </div>
+        <div className="text-xs font-serif-tc text-[var(--text-muted)] shrink-0">
+          {wuxiaRank.nextThreshold !== null && wuxiaRank.nextTitle ? (
+            <span>
+              再熟練{' '}
+              <strong className="text-[var(--text-ink)] tabular-nums">
+                {wuxiaRank.nextThreshold - summary.mastered}
+              </strong>{' '}
+              題晉升「{wuxiaRank.nextTitle}」
+            </span>
+          ) : (
+            <span className="text-[var(--gold-ochre)] font-semibold">已登峰造極</span>
           )}
         </div>
       </div>

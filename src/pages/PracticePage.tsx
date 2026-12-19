@@ -43,6 +43,7 @@ import {
   gradeFillBlanks,
   gradeMultiChoiceGsat,
 } from '../lib/grading';
+import { getExamWuxiaComment } from '../lib/wuxia';
 import type {
   ExamItemRecord,
   ExamItemVersion,
@@ -763,6 +764,9 @@ export function PracticePage() {
                     </div>
                   </div>
                 </div>
+                <p className="text-xs font-serif-tc text-[var(--text-muted)] text-center sm:text-left">
+                  江湖評語：<span className="text-[var(--text-ink)] font-medium">{getExamWuxiaComment(score100)}</span>
+                </p>
 
                 {/* Review Filter Pills */}
                 <div className="flex flex-wrap items-center gap-2 text-xs">

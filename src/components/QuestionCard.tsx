@@ -20,6 +20,7 @@ import {
 import { useApp } from '../context/AppContext';
 import { recordGlobalSolved } from '../lib/dataLoader';
 import { getFillSpec, gradeFillBlanks } from '../lib/grading';
+import { pickWuxiaPraise } from '../lib/wuxia';
 import type { Question, QuestionSection } from '../types/question';
 import { FillBlankInput } from './FillBlankInput';
 import { MathContent } from './MathContent';
@@ -365,7 +366,9 @@ export function QuestionCard({
                           : 'border-[var(--seal-red)]/40 bg-[var(--seal-red)]/12 text-[var(--seal-red)]'
                       }`}
                     >
-                      {isChoiceCorrect ? '答對了！' : `答錯了，正確答案：${currentSection.answer}`}
+                      {isChoiceCorrect
+                        ? `答對了！${pickWuxiaPraise(`${question.id}-${activeVersion}`)}`
+                        : `答錯了，正確答案：${currentSection.answer}`}
                     </div>
                     <button
                       type="button"
@@ -445,7 +448,9 @@ export function QuestionCard({
                             : 'border-[var(--seal-red)]/40 bg-[var(--seal-red)]/12 text-[var(--seal-red)]'
                         }`}
                       >
-                        {fillGradeResult?.isAllCorrect ? '全對！' : '有誤，請對照正解訂正'}
+                        {fillGradeResult?.isAllCorrect
+                          ? `全對！${pickWuxiaPraise(`${question.id}-${activeVersion}-fill`)}`
+                          : '有誤，請對照正解訂正'}
                       </div>
                       <button
                         type="button"

@@ -20,6 +20,7 @@ import { MathPreview } from '../components/MathPreview';
 import { SealStamp } from '../components/SealStamp';
 import { useApp } from '../context/AppContext';
 import { fetchGlobalStats, fetchVolumeMap } from '../lib/dataLoader';
+import { matchWuxiaSecretCode } from '../lib/wuxia';
 import type { StatusFilter } from '../types/question';
 
 const STATUS_LABELS: Record<StatusFilter, string> = {
@@ -491,6 +492,47 @@ export function BrowsePage() {
           </div>
         </div>
       )}
+
+      {/* Secret Wuxia Codeword Banner */}
+      {(() => {
+        const secret = matchWuxiaSecretCode(deferredQuery);
+        if (!secret) return null;
+        return (
+          <div className="classical-frame rounded-md p-4 border-l-[3px] border-l-[var(--seal-red)] flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-1 min-w-0">
+              <div className="flex items-center gap-2">
+                <SealStamp text="暗號" size="sm" variant="solid" />
+                <span className="font-serif-tc font-bold text-sm text-[var(--seal-red)]">
+                  {secret.title}
+                </span>
+              </div>
+              <p className="text-xs sm:text-sm font-serif-tc text-[var(--text-ink)]/90 leading-relaxed">
+                {secret.message}
+              </p>
+            </div>
+            {secret.actionType === 'hard' ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery('');
+                  setDifficultyFilter('4');
+                  setPage(1);
+                }}
+                className="px-3.5 py-1.5 rounded-sm bg-[var(--seal-red)] hover:opacity-90 text-[#faf7f0] text-xs font-serif-tc cursor-pointer shrink-0"
+              >
+                {secret.actionLabel}
+              </button>
+            ) : (
+              <Link
+                to={secret.actionType === 'notes' ? '/notes' : '/practice'}
+                className="px-3.5 py-1.5 rounded-sm bg-[var(--seal-red)] hover:opacity-90 text-[#faf7f0] text-xs font-serif-tc shrink-0"
+              >
+                {secret.actionLabel}
+              </Link>
+            )}
+          </div>
+        );
+      })()}
 
       {/* Classical Index Slips List */}
       {indexPartial && (
