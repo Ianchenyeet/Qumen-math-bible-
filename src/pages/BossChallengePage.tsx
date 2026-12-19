@@ -10,6 +10,7 @@ import {
   Printer,
   RotateCcw,
   Sparkles,
+  Star,
   Trophy,
 } from 'lucide-react';
 import { FillBlankInput } from '../components/FillBlankInput';
@@ -86,8 +87,20 @@ function BossCard({ boss, solvedAt, onSolved }: BossCardProps) {
               <h2 className="font-serif-tc font-bold text-lg text-[var(--text-ink)]">
                 第 {boss.order} 關｜{boss.title}
               </h2>
-              <span className="text-xs px-2 py-0.5 rounded-sm bg-[var(--seal-red)] text-[#faf7f0] font-mono font-bold">
-                {boss.rankLabel}
+              <span className="text-xs px-2 py-0.5 rounded-sm bg-[var(--seal-red)] text-[#faf7f0] font-serif-tc font-bold">
+                {boss.rankLabel.replace(/^\d+★\s*/, '')}
+              </span>
+              <span
+                className="inline-flex items-center gap-0.5 flex-nowrap"
+                title={`難度 ${boss.stars} 顆星`}
+                aria-label={`難度 ${boss.stars} 顆星`}
+              >
+                {Array.from({ length: boss.stars }).map((_, idx) => (
+                  <Star
+                    key={idx}
+                    className="w-3.5 h-3.5 fill-[var(--gold-ochre)] text-[var(--gold-ochre)]"
+                  />
+                ))}
               </span>
               <span className="text-xs px-2 py-0.5 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-card)] text-[var(--text-muted)] font-serif-tc">
                 卷{boss.variantLabel}
@@ -367,7 +380,15 @@ export function BossChallengePage() {
                 }`}
               >
                 <span className="font-bold">{b.seal}</span>
-                <span className="font-mono text-[11px] opacity-80">{b.stars}★</span>
+                <span
+                  className="inline-flex items-center gap-px"
+                  title={`難度 ${b.stars} 顆星`}
+                  aria-label={`難度 ${b.stars} 顆星`}
+                >
+                  {Array.from({ length: b.stars }).map((_, idx) => (
+                    <Star key={idx} className="w-2.5 h-2.5 fill-current" />
+                  ))}
+                </span>
                 <span className="opacity-80">{done ? '已破' : '未破'}</span>
               </button>
             );
