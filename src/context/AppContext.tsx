@@ -1,17 +1,22 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { fetchIndex, fetchIndexFirst, hasFullIndexCache } from '../lib/dataLoader';
 import {
+  applyGoldTheme,
   applyLowDataMode,
   applyTheme,
+  getSavedGoldTheme,
   getSavedLowDataMode,
   getSavedTheme,
   hasExplicitLowDataPreference,
+  loadBossProgress,
   loadExamHistory,
   loadNotesProgress,
   loadProgress,
+  saveBossProgress,
   saveExamHistory,
   saveNotesProgress,
   saveProgress,
+  type BossProgressMap,
 } from '../lib/storage';
 import type {
   ExamRecord,
@@ -36,6 +41,11 @@ interface AppContextValue {
   progress: UserProgressMap;
   notesProgress: NotesProgressMap;
   examHistory: ExamRecord[];
+  bossProgress: BossProgressMap;
+  allBossesCleared: boolean;
+  goldTheme: boolean;
+  toggleGoldTheme: () => void;
+  markBossSolved: (bossId: string) => void;
   toggleQuestionFlag: (id: string, flag: 'mastered' | 'wrong' | 'bookmarked') => void;
   toggleNoteFlag: (id: string, flag: 'read' | 'bookmarked') => void;
   saveExam: (exam: ExamRecord) => void;
@@ -43,12 +53,14 @@ interface AppContextValue {
   replaceProgress: (
     next: UserProgressMap,
     nextNotes?: NotesProgressMap,
-    nextExams?: ExamRecord[]
+    nextExams?: ExamRecord[],
+    nextBoss?: BossProgressMap
   ) => void;
   mergeProgress: (
     incoming: UserProgressMap,
     incomingNotes?: NotesProgressMap,
-    incomingExams?: ExamRecord[]
+    incomingExams?: ExamRecord[],
+    incomingBoss?: BossProgressMap
   ) => void;
   clearProgress: () => void;
 }
@@ -67,6 +79,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [progress, setProgress] = useState<UserProgressMap>(() => loadProgress());
   const [notesProgress, setNotesProgress] = useState<NotesProgressMap>(() => loadNotesProgress());
   const [examHistory, setExamHistory] = useState<ExamRecord[]>(() => loadExamHistory());
+  const [bossProgress, setBossProgress] = useState<BossProgressMap>(() => loadBossProgress());
+  const [goldTheme, setGoldTheme] = useState<boolean>(() => getSavedGoldTheme());
+  const allBossesCleared = Object.keys(bossProgress).length >= 5;
+
+  useEffect(() => {
+    applyGoldTheme(allBossesCleared && goldTheme);
+  }, [allBossesCleared, goldTheme]);
 
   useEffect(() => {
     applyTheme(theme);
@@ -231,11 +250,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const toggleGoldTheme = useCallback(() => {
+    setGoldTheme((prev) => !prev);
+  }, []);
+
+  const markBossSolved = useCallback((bossId: string) => {
+    setBossProgress((prev) => {
+      if (prev[bossId]) return prev;
+      const next = { ...prev, [bossId]: { solvedAt: Date.now() } };
+      saveBossProgress(next);
+      return next;
+    });
+  }, []);
+
   const replaceProgress = useCallback(
     (
       next: UserProgressMap,
       nextNotes: NotesProgressMap = {},
-      nextExams: ExamRecord[] = []
+      nextExams: ExamRecord[] = [],
+      nextBoss: BossProgressMap = {}
     ) => {
       saveProgress(next);
       setProgress(next);
@@ -243,6 +276,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setNotesProgress(nextNotes);
       saveExamHistory(nextExams);
       setExamHistory(nextExams);
+      saveBossProgress(nextBoss);
+      setBossProgress(nextBoss);
     },
     []
   );
@@ -251,7 +286,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     (
       incoming: UserProgressMap,
       incomingNotes: NotesProgressMap = {},
-      incomingExams: ExamRecord[] = []
+      incomingExams: ExamRecord[] = [],
+      incomingBoss: BossProgressMap = {}
     ) => {
       setProgress((prev) => {
         const merged: UserProgressMap = { ...prev };
@@ -296,6 +332,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
           return next;
         });
       }
+
+      if (Object.keys(incomingBoss).length > 0) {
+        setBossProgress((prev) => {
+          const next = { ...prev, ...incomingBoss };
+          saveBossProgress(next);
+          return next;
+        });
+      }
     },
     []
   );
@@ -307,6 +351,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setNotesProgress({});
     saveExamHistory([]);
     setExamHistory([]);
+    saveBossProgress({});
+    setBossProgress({});
+    setGoldTheme(false);
+    applyGoldTheme(false);
   }, []);
 
   return (
@@ -324,6 +372,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
         progress,
         notesProgress,
         examHistory,
+        bossProgress,
+        allBossesCleared,
+        goldTheme,
+        toggleGoldTheme,
+        markBossSolved,
         toggleQuestionFlag,
         toggleNoteFlag,
         saveExam,

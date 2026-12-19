@@ -11,8 +11,56 @@ const THEME_KEY = 'qumen_theme';
 const PROGRESS_KEY = 'qumen_progress_v1';
 const NOTES_PROGRESS_KEY = 'qumen_notes_progress_v1';
 const EXAM_HISTORY_KEY = 'qumen_exam_history_v1';
+const BOSS_PROGRESS_KEY = 'qumen_boss_progress_v1';
+const GOLD_THEME_KEY = 'qumen_gold_theme';
 const LOW_DATA_KEY = 'qumen_low_data';
 const MAX_EXAM_HISTORY = 30;
+
+export type BossProgressMap = Record<string, { solvedAt: number }>;
+
+export function loadBossProgress(): BossProgressMap {
+  try {
+    const raw = localStorage.getItem(BOSS_PROGRESS_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return parsed as BossProgressMap;
+    }
+  } catch {
+    // ignore
+  }
+  return {};
+}
+
+export function saveBossProgress(map: BossProgressMap): void {
+  try {
+    localStorage.setItem(BOSS_PROGRESS_KEY, JSON.stringify(map));
+  } catch {
+    // ignore
+  }
+}
+
+export function getSavedGoldTheme(): boolean {
+  try {
+    return localStorage.getItem(GOLD_THEME_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function applyGoldTheme(enabled: boolean): void {
+  try {
+    localStorage.setItem(GOLD_THEME_KEY, String(enabled));
+  } catch {
+    // ignore
+  }
+  const root = document.documentElement;
+  if (enabled) {
+    root.classList.add('gold-theme');
+  } else {
+    root.classList.remove('gold-theme');
+  }
+}
 
 export function hasExplicitLowDataPreference(): boolean {
   try {
@@ -173,6 +221,7 @@ export interface ImportedBackup {
   progress: UserProgressMap;
   notesProgress: NotesProgressMap;
   examHistory: ExamRecord[];
+  bossProgress: BossProgressMap;
 }
 
 export function validateImportedProgress(data: unknown): ImportedBackup | null {
@@ -234,21 +283,45 @@ export function validateImportedProgress(data: unknown): ImportedBackup | null {
     )
     .slice(0, MAX_EXAM_HISTORY);
 
-  return { progress: cleaned, notesProgress: cleanedNotes, examHistory: cleanedExams };
+  const cleanedBoss: BossProgressMap = {};
+  const bossSource =
+    'bossProgress' in obj &&
+    obj.bossProgress &&
+    typeof obj.bossProgress === 'object' &&
+    !Array.isArray(obj.bossProgress)
+      ? (obj.bossProgress as Record<string, unknown>)
+      : {};
+  for (const [key, val] of Object.entries(bossSource)) {
+    if (!/^BOSS-\d+$/i.test(key)) continue;
+    if (!val || typeof val !== 'object' || Array.isArray(val)) continue;
+    const solvedAt = (val as { solvedAt?: unknown }).solvedAt;
+    if (typeof solvedAt === 'number') {
+      cleanedBoss[key] = { solvedAt };
+    }
+  }
+
+  return {
+    progress: cleaned,
+    notesProgress: cleanedNotes,
+    examHistory: cleanedExams,
+    bossProgress: cleanedBoss,
+  };
 }
 
 export function exportProgressJson(
   progress: UserProgressMap,
   notesProgress: NotesProgressMap = {},
-  examHistory: ExamRecord[] = []
+  examHistory: ExamRecord[] = [],
+  bossProgress: BossProgressMap = {}
 ): void {
   const payload = {
     app: 'qumen-math',
-    version: 3,
+    version: 4,
     exportedAt: new Date().toISOString(),
     progress,
     notesProgress,
     examHistory,
+    bossProgress,
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);

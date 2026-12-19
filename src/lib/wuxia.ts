@@ -93,21 +93,47 @@ export const WUXIA_SCROLL_QUOTES: WuxiaScrollQuote[] = [
   },
 ];
 
+export interface BossSealMeta {
+  id: string;
+  seal: string;
+  name: string;
+  skill: string;
+}
+
+export const BOSS_SEALS: BossSealMeta[] = [
+  { id: 'BOSS-1', seal: '東邪', name: '東邪 · 黃藥師', skill: '落英神劍' },
+  { id: 'BOSS-2', seal: '西毒', name: '西毒 · 歐陽鋒', skill: '蛤蟆功' },
+  { id: 'BOSS-3', seal: '南帝', name: '南帝 · 一燈大師', skill: '一陽指' },
+  { id: 'BOSS-4', seal: '北丐', name: '北丐 · 洪七公', skill: '降龍十八掌' },
+  { id: 'BOSS-5', seal: '中神通', name: '中神通 · 王重陽', skill: '先天功' },
+];
+
 export interface WuxiaSecretHit {
   title: string;
   message: string;
   actionLabel: string;
-  actionType: 'hard' | 'notes' | 'practice';
+  actionType: 'hard' | 'notes' | 'practice' | 'boss';
+  secondaryBossLink?: boolean;
 }
 
 const SECRET_CODES: Array<{ keywords: string[]; hit: WuxiaSecretHit }> = [
   {
+    keywords: ['思過崖', '五絕', '魔王題', '魔王', '終極試煉'],
+    hit: {
+      title: '華山絕頂 · 密室開啟',
+      message: '石門緩緩開啟，華山五絕親撰五道跨冊融合試煉題在此候教！破關可得專屬五絕印信、黑金秘笈主題與破關帖。',
+      actionLabel: '踏入五絕魔王試煉',
+      actionType: 'boss',
+    },
+  },
+  {
     keywords: ['華山論劍'],
     hit: {
       title: '華山論劍 · 絕頂試鋒',
-      message: '華山絕頂風雪正急，唯有難度 4～5 顆星之題，方配得上大俠身手！',
-      actionLabel: '篩選高難度題（★4–5）',
+      message: '華山絕頂風雪正急，可挑選全站難度 ★4 之題，或直接踏上密境挑戰「華山五絕」跨冊魔王試煉！',
+      actionLabel: '篩選高難度題（★4）',
       actionType: 'hard',
+      secondaryBossLink: true,
     },
   },
   {

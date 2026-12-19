@@ -21,7 +21,7 @@ import {
   type GlobalStats,
 } from '../lib/dataLoader';
 import { exportProgressJson, validateImportedProgress } from '../lib/storage';
-import { getWuxiaRank } from '../lib/wuxia';
+import { getWuxiaRank, BOSS_SEALS } from '../lib/wuxia';
 import type { NoteItem } from '../types/question';
 import { SealStamp } from '../components/SealStamp';
 
@@ -31,6 +31,10 @@ export function StatsPage() {
     progress,
     notesProgress,
     examHistory,
+    bossProgress,
+    allBossesCleared,
+    goldTheme,
+    toggleGoldTheme,
     replaceProgress,
     mergeProgress,
     clearProgress,
@@ -170,7 +174,7 @@ export function StatsPage() {
           `偵測到 ${qCount} 筆題庫紀錄、${nCount} 筆重點紀錄與 ${eCount} 份考卷紀錄。按「確定」合併至現有進度，按「取消」則略過。`
         )
       ) {
-        mergeProgress(valid.progress, valid.notesProgress, valid.examHistory);
+        mergeProgress(valid.progress, valid.notesProgress, valid.examHistory, valid.bossProgress);
         setNotice({
           type: 'ok',
           text: `成功匯入並合併 ${qCount} 筆題庫紀錄、${nCount} 筆重點紀錄與 ${eCount} 份考卷紀錄。`,
@@ -378,6 +382,57 @@ export function StatsPage() {
         </div>
       </div>
 
+      {/* Hidden Huashan Boss Seals Cabinet (only shown after defeating at least 1 boss) */}
+      {Object.keys(bossProgress).length > 0 && (
+        <div className="classical-frame rounded-md p-5 border-l-[3px] border-l-[var(--gold-ochre)] space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-serif-tc font-bold text-[var(--gold-ochre)]">
+              華山絕頂 · 五絕印信櫃
+            </h2>
+            <div className="flex flex-wrap items-center gap-2 text-xs font-serif-tc">
+              {allBossesCleared && (
+                <button
+                  type="button"
+                  onClick={toggleGoldTheme}
+                  className="px-2.5 py-1 rounded-sm border border-[var(--gold-ochre)] text-[var(--gold-ochre)] hover:bg-[var(--gold-ochre)]/15 cursor-pointer"
+                >
+                  {goldTheme ? '黑金秘笈：開啟中' : '啟用黑金秘笈'}
+                </button>
+              )}
+              <Link
+                to="/secret/huashan"
+                className="px-2.5 py-1 rounded-sm border border-[var(--border-ink)] hover:bg-[var(--bg-subtle)] text-[var(--text-ink)]"
+              >
+                {allBossesCleared ? '查看破關帖' : '繼續挑戰'}
+              </Link>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            {BOSS_SEALS.map((b) => {
+              const earned = Boolean(bossProgress[b.id]);
+              return (
+                <div
+                  key={b.id}
+                  className={`flex items-center gap-2 px-3 py-1.5 rounded-sm border text-xs font-serif-tc ${
+                    earned
+                      ? 'border-[var(--gold-ochre)] bg-[var(--gold-ochre)]/12 text-[var(--gold-ochre)] font-semibold'
+                      : 'border-[var(--border-ink)] bg-[var(--bg-subtle)]/30 text-[var(--text-muted)] opacity-50'
+                  }`}
+                >
+                  <SealStamp
+                    text={b.seal}
+                    size="sm"
+                    variant={earned ? 'solid' : 'outline'}
+                    className={earned ? 'gold-master-seal' : ''}
+                  />
+                  <span>{earned ? `《${b.skill}》` : '未解鎖'}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Backup / Restore */}
       <div className="classical-frame rounded-md p-5 space-y-3">
         <h2 className="text-base font-serif-tc font-bold">修習進度備份與還原（LocalStorage）</h2>
@@ -388,7 +443,7 @@ export function StatsPage() {
         <div className="flex flex-wrap items-center gap-3 pt-1">
           <button
             type="button"
-            onClick={() => exportProgressJson(progress, notesProgress, examHistory)}
+            onClick={() => exportProgressJson(progress, notesProgress, examHistory, bossProgress)}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-sm bg-[var(--mineral-blue)] hover:opacity-90 text-[#faf7f0] text-sm font-serif-tc cursor-pointer"
           >
             <Download className="w-4 h-4" />

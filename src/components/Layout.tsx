@@ -7,7 +7,17 @@ import { FooterInkMist } from './InkLandscape';
 import { SealStamp } from './SealStamp';
 
 export function Layout({ children }: { children: ReactNode }) {
-  const { theme, toggleTheme, lowDataMode, toggleLowDataMode, progress, indexData } = useApp();
+  const {
+    theme,
+    toggleTheme,
+    lowDataMode,
+    toggleLowDataMode,
+    progress,
+    indexData,
+    allBossesCleared,
+    goldTheme,
+    toggleGoldTheme,
+  } = useApp();
   const sealTapCountRef = useRef(0);
   const sealTapTimerRef = useRef<number | null>(null);
   const [scrollModalIdx, setScrollModalIdx] = useState<number | null>(null);
@@ -63,7 +73,12 @@ export function Layout({ children }: { children: ReactNode }) {
             onClick={handleSealClick}
             className="flex items-center gap-2 text-[var(--text-ink)] shrink-0 group"
           >
-            <SealStamp text="瞿門" size="md" variant="solid" />
+            <SealStamp
+              text="瞿門"
+              size="md"
+              variant="solid"
+              className={allBossesCleared ? 'gold-master-seal' : ''}
+            />
             <div className="flex flex-col">
               <span className="font-serif-tc font-bold text-base sm:text-lg tracking-wider leading-tight">
                 瞿門秘笈
@@ -124,6 +139,21 @@ export function Layout({ children }: { children: ReactNode }) {
               <Zap className="w-3.5 h-3.5" />
               <span className="font-serif-tc">{lowDataMode ? '省流中' : '省流'}</span>
             </button>
+
+            {allBossesCleared && (
+              <button
+                type="button"
+                onClick={toggleGoldTheme}
+                title={goldTheme ? '切換回原本主題' : '切換隱藏獎勵「黑金秘笈」主題'}
+                className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-sm border text-xs transition-colors cursor-pointer font-serif-tc ${
+                  goldTheme
+                    ? 'border-[#d4a64a] bg-[#d4a64a]/20 text-[#e5be67] font-semibold'
+                    : 'border-[var(--gold-ochre)]/60 bg-[var(--bg-subtle)]/70 text-[var(--gold-ochre)] hover:bg-[var(--gold-ochre)]/15'
+                }`}
+              >
+                <span>{goldTheme ? '黑金中' : '黑金'}</span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -231,22 +261,31 @@ export function Layout({ children }: { children: ReactNode }) {
             <p className="font-serif-tc text-sm sm:text-base leading-relaxed py-2">
               {WUXIA_SCROLL_QUOTES[scrollModalIdx].quote}
             </p>
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border-ink)]/60">
-              <button
-                type="button"
-                onClick={drawNextScroll}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm border border-[var(--border-ink)] hover:bg-[var(--bg-subtle)] text-xs font-serif-tc cursor-pointer"
-              >
-                <Shuffle className="w-3.5 h-3.5" />
-                <span>再抽一籤</span>
-              </button>
-              <button
-                type="button"
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border-ink)]/60">
+              <Link
+                to="/secret/huashan"
                 onClick={() => setScrollModalIdx(null)}
-                className="px-3.5 py-1.5 rounded-sm bg-[var(--seal-red)] hover:opacity-90 text-[#faf7f0] text-xs font-serif-tc cursor-pointer"
+                className="text-xs font-serif-tc text-[var(--gold-ochre)] hover:text-[var(--seal-red)] hover:underline"
               >
-                收起秘笈
-              </button>
+                推開密室石門 →
+              </Link>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={drawNextScroll}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm border border-[var(--border-ink)] hover:bg-[var(--bg-subtle)] text-xs font-serif-tc cursor-pointer"
+                >
+                  <Shuffle className="w-3.5 h-3.5" />
+                  <span>再抽一籤</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setScrollModalIdx(null)}
+                  className="px-3.5 py-1.5 rounded-sm bg-[var(--seal-red)] hover:opacity-90 text-[#faf7f0] text-xs font-serif-tc cursor-pointer"
+                >
+                  收起秘笈
+                </button>
+              </div>
             </div>
           </div>
         </div>

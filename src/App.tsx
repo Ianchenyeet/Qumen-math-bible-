@@ -20,6 +20,9 @@ const StatsPage = lazy(() =>
 const ApiDocsPage = lazy(() =>
   import('./pages/ApiDocsPage').then((m) => ({ default: m.ApiDocsPage }))
 );
+const BossChallengePage = lazy(() =>
+  import('./pages/BossChallengePage').then((m) => ({ default: m.BossChallengePage }))
+);
 
 export function App() {
   return (
@@ -34,6 +37,7 @@ export function App() {
               <Route path="/practice" element={<PracticePage />} />
               <Route path="/stats" element={<StatsPage />} />
               <Route path="/api-docs" element={<ApiDocsPage />} />
+              <Route path="/secret/huashan" element={<BossChallengePage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </Suspense>

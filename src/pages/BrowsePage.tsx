@@ -510,26 +510,42 @@ export function BrowsePage() {
                 {secret.message}
               </p>
             </div>
-            {secret.actionType === 'hard' ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setQuery('');
-                  setDifficultyFilter('4');
-                  setPage(1);
-                }}
-                className="px-3.5 py-1.5 rounded-sm bg-[var(--seal-red)] hover:opacity-90 text-[#faf7f0] text-xs font-serif-tc cursor-pointer shrink-0"
-              >
-                {secret.actionLabel}
-              </button>
-            ) : (
-              <Link
-                to={secret.actionType === 'notes' ? '/notes' : '/practice'}
-                className="px-3.5 py-1.5 rounded-sm bg-[var(--seal-red)] hover:opacity-90 text-[#faf7f0] text-xs font-serif-tc shrink-0"
-              >
-                {secret.actionLabel}
-              </Link>
-            )}
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {secret.actionType === 'hard' ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuery('');
+                    setDifficultyFilter('4');
+                    setPage(1);
+                  }}
+                  className="px-3.5 py-1.5 rounded-sm bg-[var(--seal-red)] hover:opacity-90 text-[#faf7f0] text-xs font-serif-tc cursor-pointer"
+                >
+                  {secret.actionLabel}
+                </button>
+              ) : (
+                <Link
+                  to={
+                    secret.actionType === 'boss'
+                      ? '/secret/huashan'
+                      : secret.actionType === 'notes'
+                        ? '/notes'
+                        : '/practice'
+                  }
+                  className="px-3.5 py-1.5 rounded-sm bg-[var(--seal-red)] hover:opacity-90 text-[#faf7f0] text-xs font-serif-tc"
+                >
+                  {secret.actionLabel}
+                </Link>
+              )}
+              {secret.secondaryBossLink && (
+                <Link
+                  to="/secret/huashan"
+                  className="px-3.5 py-1.5 rounded-sm border border-[var(--gold-ochre)] text-[var(--gold-ochre)] hover:bg-[var(--gold-ochre)]/10 text-xs font-serif-tc"
+                >
+                  踏上華山絕頂（五絕試煉）
+                </Link>
+              )}
+            </div>
           </div>
         );
       })()}

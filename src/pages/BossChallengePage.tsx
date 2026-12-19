@@ -1,0 +1,380 @@
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  ArrowLeft,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Crown,
+  Lightbulb,
+  Printer,
+  RotateCcw,
+  Sparkles,
+} from 'lucide-react';
+import { FillBlankInput } from '../components/FillBlankInput';
+import { MathContent } from '../components/MathContent';
+import { SealStamp } from '../components/SealStamp';
+import { useApp } from '../context/AppContext';
+import { BOSS_QUESTIONS, type BossQuestion } from '../data/bossQuestions';
+import { recordGlobalSolved } from '../lib/dataLoader';
+import { gradeFillBlanks } from '../lib/grading';
+
+interface BossCardProps {
+  boss: BossQuestion;
+  solvedAt?: number;
+  onSolved: (id: string) => void;
+}
+
+function BossCard({ boss, solvedAt, onSolved }: BossCardProps) {
+  const [values, setValues] = useState<string[]>(() => boss.fillBlanks.map(() => ''));
+  const [submitted, setSubmitted] = useState(false);
+  const [showHint, setShowHint] = useState(false);
+  const [showSolution, setShowSolution] = useState(false);
+
+  const gradeResult = useMemo(() => {
+    if (!submitted) return null;
+    return gradeFillBlanks(values, boss.fillBlanks);
+  }, [submitted, values, boss.fillBlanks]);
+
+  const isSolved = Boolean(solvedAt) || Boolean(gradeResult?.isAllCorrect);
+
+  const handleCheck = () => {
+    if (values.every((v) => !v.trim())) return;
+    setSubmitted(true);
+    const res = gradeFillBlanks(values, boss.fillBlanks);
+    if (res.isAllCorrect) {
+      if (!solvedAt) {
+        onSolved(boss.id);
+        void recordGlobalSolved(1, 'single');
+      }
+      setShowSolution(true);
+    }
+  };
+
+  const handleReset = () => {
+    setValues(boss.fillBlanks.map(() => ''));
+    setSubmitted(false);
+  };
+
+  return (
+    <article
+      id={boss.id}
+      className={`classical-frame classical-corner-frame rounded-md overflow-hidden scroll-mt-20 border-l-[4px] ${
+        isSolved ? 'border-l-[var(--gold-ochre)]' : 'border-l-[var(--seal-red)]'
+      }`}
+    >
+      {/* Header */}
+      <div className="px-5 py-4 bg-[var(--bg-subtle)]/55 border-b border-[var(--border-ink)] flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <SealStamp
+            text={boss.seal}
+            size="md"
+            variant={isSolved ? 'solid' : 'outline'}
+            className={isSolved ? 'gold-master-seal' : ''}
+          />
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-serif-tc font-bold text-lg text-[var(--text-ink)]">
+                第 {boss.order} 關｜{boss.title}
+              </h2>
+              <span className="text-xs px-2 py-0.5 rounded-sm border border-[var(--seal-red)]/40 bg-[var(--seal-red)]/10 text-[var(--seal-red)] font-serif-tc">
+                《{boss.skill}》
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-1.5 mt-1">
+              {boss.chapters.map((ch) => (
+                <span
+                  key={ch}
+                  className="text-[11px] px-1.5 py-0.5 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-card)] text-[var(--text-muted)]"
+                >
+                  {ch}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {isSolved && (
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm border border-[var(--gold-ochre)]/50 bg-[var(--gold-ochre)]/15 text-[var(--gold-ochre)] text-xs font-serif-tc font-semibold">
+            <CheckCircle2 className="w-3.5 h-3.5" />
+            <span>已破關 · 印信入手</span>
+          </div>
+        )}
+      </div>
+
+      {/* Body */}
+      <div className="p-5 sm:p-6 space-y-5">
+        <MathContent content={boss.stem} className="text-sm sm:text-base leading-relaxed" />
+
+        <FillBlankInput
+          template={boss.fillTemplate}
+          blanks={boss.fillBlanks}
+          values={values}
+          onChange={setValues}
+          disabled={submitted && Boolean(gradeResult?.isAllCorrect)}
+          graded={submitted}
+          perBlankResults={gradeResult?.perBlank}
+        />
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          {!submitted || !gradeResult?.isAllCorrect ? (
+            <button
+              type="button"
+              disabled={values.every((v) => !v.trim())}
+              onClick={handleCheck}
+              className="px-4 py-2 rounded-sm bg-[var(--seal-red)] hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed text-[#faf7f0] text-sm font-serif-tc cursor-pointer"
+            >
+              出招對決（核對答案）
+            </button>
+          ) : null}
+
+          {submitted && (
+            <>
+              <div
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-sm font-serif-tc font-semibold border ${
+                  gradeResult?.isAllCorrect
+                    ? 'border-[var(--gold-ochre)]/50 bg-[var(--gold-ochre)]/15 text-[var(--gold-ochre)]'
+                    : 'border-[var(--seal-red)]/40 bg-[var(--seal-red)]/10 text-[var(--seal-red)]'
+                }`}
+              >
+                {gradeResult?.isAllCorrect
+                  ? `破招成功！「${boss.seal}」印信已收入囊中！`
+                  : '招式差了一毫，再試一次或開啟師門密傳！'}
+              </div>
+              <button
+                type="button"
+                onClick={handleReset}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-sm border border-[var(--border-ink)] text-xs font-serif-tc text-[var(--text-muted)] hover:text-[var(--text-ink)] cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>重試</span>
+              </button>
+            </>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setShowHint((h) => !h)}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-sm border border-[var(--border-ink)] text-xs font-serif-tc text-[var(--mineral-blue)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+          >
+            <Lightbulb className="w-3.5 h-3.5" />
+            <span>{showHint ? '收起師門密傳' : '師門密傳（提示）'}</span>
+          </button>
+
+          {isSolved && (
+            <button
+              type="button"
+              onClick={() => setShowSolution((s) => !s)}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-sm border border-[var(--gold-ochre)]/50 text-xs font-serif-tc text-[var(--gold-ochre)] hover:bg-[var(--gold-ochre)]/10 cursor-pointer"
+            >
+              {showSolution ? (
+                <ChevronUp className="w-3.5 h-3.5" />
+              ) : (
+                <ChevronDown className="w-3.5 h-3.5" />
+              )}
+              <span>{showSolution ? '收起宗師詳解' : '查看宗師詳解'}</span>
+            </button>
+          )}
+        </div>
+
+        {showHint && (
+          <div className="p-4 rounded-sm border-l-[3px] border-l-[var(--mineral-blue)] bg-[var(--bg-subtle)]/60 text-xs sm:text-sm space-y-1">
+            <div className="font-serif-tc font-semibold text-[var(--mineral-blue)]">
+              師門密傳
+            </div>
+            <MathContent content={boss.hint} />
+          </div>
+        )}
+
+        {isSolved && showSolution && (
+          <div className="p-4 sm:p-5 rounded-sm border border-[var(--gold-ochre)]/40 bg-[var(--gold-ochre)]/8 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--gold-ochre)]/30 pb-2">
+              <span className="font-serif-tc font-bold text-sm text-[var(--gold-ochre)]">
+                宗師詳解
+              </span>
+              <span className="text-xs font-mono text-[var(--text-muted)]">
+                參考答案：{boss.answer}
+              </span>
+            </div>
+            <MathContent content={boss.explanation} className="text-sm" />
+          </div>
+        )}
+      </div>
+    </article>
+  );
+}
+
+export function BossChallengePage() {
+  const { bossProgress, markBossSolved, allBossesCleared, goldTheme, toggleGoldTheme } = useApp();
+  const [challengerName, setChallengerName] = useState('瞿門弟子');
+
+  const solvedCount = BOSS_QUESTIONS.filter((b) => Boolean(bossProgress[b.id])).length;
+  const completionDate = useMemo(() => {
+    const times = Object.values(bossProgress).map((v) => v.solvedAt);
+    const latest = times.length > 0 ? Math.max(...times) : Date.now();
+    return new Date(latest).toLocaleDateString('zh-TW', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+    });
+  }, [bossProgress]);
+
+  return (
+    <div className="space-y-6">
+      {/* Header Banner */}
+      <section className="classical-frame classical-corner-frame rounded-md p-6 sm:p-7 space-y-4 no-print">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Link
+            to="/"
+            className="inline-flex items-center gap-1.5 text-xs font-serif-tc text-[var(--text-muted)] hover:text-[var(--text-ink)]"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>返回卷目總覽</span>
+          </Link>
+          <span className="text-xs font-serif-tc px-2.5 py-1 rounded-sm border border-[var(--gold-ochre)]/50 bg-[var(--gold-ochre)]/10 text-[var(--gold-ochre)] tabular-nums">
+            破關進度：{solvedCount} / {BOSS_QUESTIONS.length} 關
+          </span>
+        </div>
+
+        <div className="space-y-2">
+          <div className="flex items-center gap-2">
+            <SealStamp text="秘境" size="sm" variant="solid" />
+            <span className="text-xs font-serif-tc tracking-[0.2em] text-[var(--text-muted)]">
+              隱藏彩蛋 · 不列入平常隨機出題池
+            </span>
+          </div>
+          <h1 className="font-serif-tc text-2xl sm:text-3xl font-bold tracking-wider text-[var(--text-ink)]">
+            華山絕頂 · 五絕魔王試煉
+          </h1>
+          <p className="text-xs sm:text-sm text-[var(--text-muted)] leading-relaxed max-w-2xl">
+            五道融合《瞿門秘笈》第一至三冊核心觀念的跨章節壓軸題。每破一關可得一枚「五絕印信」；五關全破即解鎖隱藏限定「
+            <strong className="text-[var(--gold-ochre)]">黑金秘笈</strong>」主題、頂部「
+            <strong className="text-[var(--gold-ochre)]">宗師金印</strong>」與專屬可填名《華山論劍 · 破關帖》。
+          </p>
+        </div>
+
+        {/* 5 Seal Medallions */}
+        <div className="flex flex-wrap items-center gap-2.5 pt-2">
+          {BOSS_QUESTIONS.map((b) => {
+            const done = Boolean(bossProgress[b.id]);
+            return (
+              <button
+                key={b.id}
+                type="button"
+                onClick={() =>
+                  document.getElementById(b.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                }
+                className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-sm border text-xs font-serif-tc transition-all cursor-pointer ${
+                  done
+                    ? 'border-[var(--gold-ochre)] bg-[var(--gold-ochre)]/15 text-[var(--gold-ochre)] font-semibold'
+                    : 'border-[var(--border-ink)] bg-[var(--bg-subtle)]/50 text-[var(--text-muted)] hover:border-[var(--seal-red)]'
+                }`}
+              >
+                <span className="font-bold">{b.seal}</span>
+                <span className="opacity-80">{done ? '已破' : '未破'}</span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Grand Reward Panel (unlocked when all 5 cleared) */}
+      {allBossesCleared && (
+        <section className="space-y-4">
+          <div className="classical-frame rounded-md p-5 border-l-[4px] border-l-[var(--gold-ochre)] space-y-3 no-print">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <Crown className="w-5 h-5 text-[var(--gold-ochre)]" />
+                <div>
+                  <h2 className="font-serif-tc font-bold text-lg text-[var(--gold-ochre)]">
+                    華山五絕全破！宗師獎勵已全數解鎖
+                  </h2>
+                  <p className="text-xs text-[var(--text-muted)]">
+                    左上角「瞿門」印章已晉升為「宗師金印」，並解鎖隱藏限定「黑金秘笈（鎏金墨玉）」主題。
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={toggleGoldTheme}
+                className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-sm text-xs font-serif-tc font-semibold cursor-pointer ${
+                  goldTheme
+                    ? 'border border-[var(--gold-ochre)] bg-[var(--gold-ochre)]/20 text-[var(--gold-ochre)]'
+                    : 'bg-[var(--gold-ochre)] text-[#15130f] hover:opacity-90'
+                }`}
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>{goldTheme ? '切換回原色主題' : '啟用「黑金秘笈」主題'}</span>
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-[var(--border-ink)]/60">
+              <label className="text-xs font-serif-tc text-[var(--text-muted)]">
+                破關帖署名：
+              </label>
+              <input
+                type="text"
+                maxLength={24}
+                value={challengerName}
+                onChange={(e) => setChallengerName(e.target.value)}
+                placeholder="輸入姓名或江湖名號"
+                className="px-3 py-1.5 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-subtle)]/50 text-sm text-[var(--text-ink)] focus:outline-none focus:border-[var(--gold-ochre)]"
+              />
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-sm bg-[var(--seal-red)] hover:opacity-90 text-[#faf7f0] text-xs font-serif-tc cursor-pointer"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>列印／存成 PDF 破關帖</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Printable Classical Certificate */}
+          <div className="boss-certificate-print classical-frame rounded-md p-8 sm:p-10 text-center space-y-5 border-2 border-[var(--gold-ochre)]/70">
+            <div className="text-xs font-serif-tc tracking-[0.35em] text-[var(--text-muted)]">
+              《瞿門秘笈》· 隱藏試煉認證
+            </div>
+            <h3 className="font-serif-tc text-3xl sm:text-4xl font-bold tracking-[0.2em] text-[var(--seal-red)]">
+              華山論劍 · 破關帖
+            </h3>
+            <p className="font-serif-tc text-sm sm:text-base leading-loose max-w-xl mx-auto">
+              茲證明江湖豪俠{' '}
+              <strong className="text-lg sm:text-xl px-2 border-b border-[var(--gold-ochre)] text-[var(--gold-ochre)]">
+                {challengerName.trim() || '瞿門弟子'}
+              </strong>{' '}
+              獨闖華山絕頂，破盡東邪、西毒、南帝、北丐、中神通五道跨冊壓軸題，功力臻至化境，特頒此帖以誌其功。
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-3 py-2">
+              {BOSS_QUESTIONS.map((b) => (
+                <SealStamp
+                  key={b.id}
+                  text={b.seal}
+                  size="md"
+                  variant="solid"
+                  className="gold-master-seal"
+                />
+              ))}
+            </div>
+            <div className="text-xs font-serif-tc text-[var(--text-muted)] pt-2">
+              破關日期：{completionDate} · 原題與教材來源：瞿基德老師《瞿門秘笈》
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* 5 Boss Cards */}
+      <div className="space-y-5 no-print">
+        {BOSS_QUESTIONS.map((boss) => (
+          <BossCard
+            key={boss.id}
+            boss={boss}
+            solvedAt={bossProgress[boss.id]?.solvedAt}
+            onSolved={markBossSolved}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}

@@ -27,6 +27,29 @@
   --gold-ochre: #c8a664;
 }
 
+/* Secret exclusive reward theme: 黑金秘笈（鎏金墨玉） */
+html.gold-theme,
+html.gold-theme.dark {
+  --bg-canvas: #0c0b09;
+  --bg-card: #15130f;
+  --bg-subtle: #1e1a14;
+  --border-ink: #5f4b23;
+  --text-ink: #f6ebd1;
+  --text-muted: #b8a376;
+  --seal-red: #d4a64a;
+  --mineral-blue: #c8a664;
+  --jade-green: #7ab08d;
+  --gold-ochre: #e5be67;
+}
+
+html.gold-theme .classical-frame {
+  box-shadow: 0 4px 24px -8px rgba(212, 166, 74, 0.22);
+}
+
+.gold-master-seal {
+  box-shadow: 0 0 0 1.5px #d4a64a, 0 0 12px rgba(212, 166, 74, 0.5) !important;
+}
+
 @layer base {
   html {
     scroll-behavior: smooth;
@@ -282,6 +305,14 @@ html.low-data * {
 
   .print-break-avoid {
     break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .boss-certificate-print {
+    background: #fdf9f0 !important;
+    color: #1e1d1b !important;
+    border: 3px double #9e2a2b !important;
+    box-shadow: none !important;
     page-break-inside: avoid;
   }
 
