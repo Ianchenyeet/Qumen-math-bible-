@@ -1,9 +1,27 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertCircle, Bookmark, CheckCircle2, Download, Shuffle, Trash2, Upload, WifiOff } from 'lucide-react';
+import {
+  AlertCircle,
+  Bookmark,
+  BookOpen,
+  CheckCircle2,
+  Download,
+  Globe,
+  Shuffle,
+  Trash2,
+  Upload,
+  WifiOff,
+} from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { checkOfflineCacheStatus, downloadAllOfflineData } from '../lib/dataLoader';
+import {
+  checkOfflineCacheStatus,
+  downloadAllOfflineData,
+  fetchGlobalStats,
+  fetchNotes,
+  type GlobalStats,
+} from '../lib/dataLoader';
 import { exportProgressJson, validateImportedProgress } from '../lib/storage';
+import type { NoteItem } from '../types/question';
 
 export function StatsPage() {
   const {
@@ -24,6 +42,18 @@ export function StatsPage() {
   } | null>(null);
   const [offlineProgress, setOfflineProgress] = useState<{ done: number; total: number } | null>(null);
   const offlineSupported = typeof window !== 'undefined' && 'caches' in window;
+  const [globalStats, setGlobalStats] = useState<GlobalStats | null>(null);
+  const [notesList, setNotesList] = useState<NoteItem[] | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchGlobalStats().then((st) => {
+      if (!cancelled) setGlobalStats(st);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!offlineSupported) return;
@@ -65,6 +95,43 @@ export function StatsPage() {
     const touched = Object.keys(progress).length;
     return { total, mastered, wrong, bookmarked, unseen: Math.max(0, total - touched) };
   }, [indexData, progress]);
+
+  const notesSummary = useMemo(() => {
+    const total = indexData?.stats.noteCount ?? 64;
+    let read = 0;
+    const bookmarkedIds: string[] = [];
+    for (const [id, st] of Object.entries(notesProgress)) {
+      if (st.read) read++;
+      if (st.bookmarked) bookmarkedIds.push(id);
+    }
+    bookmarkedIds.sort();
+    return { total, read, bookmarked: bookmarkedIds.length, bookmarkedIds };
+  }, [indexData, notesProgress]);
+
+  useEffect(() => {
+    if (notesSummary.bookmarked === 0 || notesList) return;
+    let cancelled = false;
+    fetchNotes()
+      .then((data) => {
+        if (!cancelled) setNotesList(data.notes);
+      })
+      .catch(() => {
+        // ignore
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [notesSummary.bookmarked, notesList]);
+
+  const bookmarkedNotes = useMemo(() => {
+    if (notesSummary.bookmarkedIds.length === 0) return [];
+    const byId = new Map<string, NoteItem>();
+    for (const n of notesList ?? []) byId.set(n.id, n);
+    return notesSummary.bookmarkedIds.map((id) => ({
+      id,
+      note: byId.get(id) ?? null,
+    }));
+  }, [notesSummary.bookmarkedIds, notesList]);
 
   const chapterStats = useMemo(() => {
     if (!indexData) return [];
@@ -113,7 +180,11 @@ export function StatsPage() {
   };
 
   const handleClear = () => {
-    if (window.confirm('確定要清除所有本機修習進度（已熟練、錯題本、珍藏）嗎？此動作無法復原。')) {
+    if (
+      window.confirm(
+        '確定要清除所有本機修習進度（已熟練、錯題本、珍藏題目、重點紀錄與考卷歷史）嗎？此動作無法復原。'
+      )
+    ) {
       clearProgress();
       replaceProgress({});
       setNotice({ type: 'ok', text: '已重設所有本機修習進度。' });
@@ -122,6 +193,31 @@ export function StatsPage() {
 
   return (
     <div className="space-y-6">
+      {/* Global Solved Counter */}
+      <div className="classical-frame classical-corner-frame rounded-md p-5 flex flex-wrap items-center justify-between gap-4 border-l-[3px] border-l-[var(--mineral-blue)]">
+        <div className="space-y-1">
+          <div className="text-xs font-serif-tc text-[var(--mineral-blue)] flex items-center gap-1.5 font-semibold tracking-wider">
+            <Globe className="w-3.5 h-3.5" />
+            <span>網站總解題數</span>
+          </div>
+          <div className="text-xs text-[var(--text-muted)]">
+            全站所有使用者累積作答總題數（含單題練習判題與模擬考卷交卷）
+          </div>
+        </div>
+        <div className="text-right">
+          {globalStats === null ? (
+            <div className="text-lg font-serif-tc text-[var(--text-muted)]">載入中⋯</div>
+          ) : globalStats.available ? (
+            <div className="text-3xl font-serif-tc font-bold text-[var(--text-ink)] tabular-nums">
+              {globalStats.totalSolved.toLocaleString('zh-TW')}
+              <span className="text-sm font-normal text-[var(--text-muted)] ml-1.5">題</span>
+            </div>
+          ) : (
+            <div className="text-sm font-serif-tc text-[var(--text-muted)]">暫時無法連線統計</div>
+          )}
+        </div>
+      </div>
+
       {/* Top Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="classical-frame rounded-md p-4">
@@ -173,9 +269,77 @@ export function StatsPage() {
             已珍藏
           </div>
           <div className="text-2xl font-serif-tc font-bold text-[var(--gold-ochre)]">
-            {summary.bookmarked}
+            {summary.bookmarked + notesSummary.bookmarked}
           </div>
-          <div className="text-xs text-[var(--text-muted)] mt-1">重點書籤</div>
+          <div className="text-xs text-[var(--text-muted)] mt-1">
+            題庫 {summary.bookmarked} 題 · 重點 {notesSummary.bookmarked} 條
+          </div>
+        </div>
+      </div>
+
+      {/* Bookmarked & Read Notes Summary */}
+      <div className="classical-frame rounded-md p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-serif-tc font-bold flex items-center gap-2">
+            <BookOpen className="w-4 h-4 text-[var(--gold-ochre)]" />
+            <span>數 A 重點修習與珍藏</span>
+          </h2>
+          <div className="flex flex-wrap items-center gap-3 text-xs font-serif-tc">
+            <span className="text-[var(--text-muted)]">
+              已讀 <strong className="text-[var(--jade-green)]">{notesSummary.read}</strong> /{' '}
+              {notesSummary.total} 條
+            </span>
+            <span className="text-[var(--text-muted)]">
+              珍藏 <strong className="text-[var(--gold-ochre)]">{notesSummary.bookmarked}</strong> 條
+            </span>
+          </div>
+        </div>
+
+        {bookmarkedNotes.length > 0 ? (
+          <div className="grid sm:grid-cols-2 gap-2 pt-1">
+            {bookmarkedNotes.map(({ id, note }) => (
+              <Link
+                key={id}
+                to={`/notes#${encodeURIComponent(id)}`}
+                className="flex items-center justify-between gap-2 px-3 py-2 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-subtle)]/40 hover:border-[var(--gold-ochre)] transition-colors text-xs"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="font-mono font-bold text-[var(--seal-red)] shrink-0">{id}</span>
+                  <span className="font-serif-tc font-medium text-[var(--text-ink)] truncate">
+                    {note ? note.title : '載入重點標題中⋯'}
+                  </span>
+                </div>
+                {note && (
+                  <span className="text-[11px] text-[var(--mineral-blue)] shrink-0">
+                    {note.chapter}
+                  </span>
+                )}
+              </Link>
+            ))}
+          </div>
+        ) : (
+          <p className="text-xs text-[var(--text-muted)]">
+            尚未珍藏任何數 A 核心重點，可至「重點整理」頁面點選右上角「珍藏」方便考前速查。
+          </p>
+        )}
+
+        <div className="flex flex-wrap items-center gap-3 pt-1 text-xs font-serif-tc">
+          <Link
+            to="/notes"
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-sm border border-[var(--border-ink)] hover:bg-[var(--bg-subtle)] text-[var(--text-ink)]"
+          >
+            <BookOpen className="w-3.5 h-3.5" />
+            <span>前往重點整理</span>
+          </Link>
+          {notesSummary.bookmarked > 0 && (
+            <Link
+              to="/notes?bookmarked=1"
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-sm border border-[var(--gold-ochre)]/50 text-[var(--gold-ochre)] hover:bg-[var(--gold-ochre)]/10"
+            >
+              <Bookmark className="w-3.5 h-3.5" />
+              <span>只看珍藏重點（{notesSummary.bookmarked}）</span>
+            </Link>
+          )}
         </div>
       </div>
 

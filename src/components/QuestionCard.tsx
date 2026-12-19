@@ -18,6 +18,7 @@ import {
   Star,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { recordGlobalSolved } from '../lib/dataLoader';
 import { getFillSpec, gradeFillBlanks } from '../lib/grading';
 import type { Question, QuestionSection } from '../types/question';
 import { FillBlankInput } from './FillBlankInput';
@@ -153,6 +154,7 @@ export function QuestionCard({
     const isCorrect =
       correctSet.size === selectedSet.size &&
       [...correctSet].every((c) => selectedSet.has(c));
+    void recordGlobalSolved(1, 'single');
     onAttempted?.(isCorrect);
   };
 
@@ -179,6 +181,7 @@ export function QuestionCard({
     if (fillValues.every((v) => !v.trim())) return;
     setSubmitted(true);
     const res = gradeFillBlanks(fillValues, currentFillSpec.fillBlanks);
+    void recordGlobalSolved(1, 'single');
     onAttempted?.(res.isAllCorrect);
   };
 

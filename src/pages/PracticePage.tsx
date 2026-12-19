@@ -31,7 +31,12 @@ const ScratchpadCanvas = lazy(() =>
   import('../components/ScratchpadCanvas').then((m) => ({ default: m.ScratchpadCanvas }))
 );
 import { useApp } from '../context/AppContext';
-import { fetchQuestionById, fetchVolumeMap, inferVolumeFromId } from '../lib/dataLoader';
+import {
+  fetchQuestionById,
+  fetchVolumeMap,
+  inferVolumeFromId,
+  recordGlobalSolved,
+} from '../lib/dataLoader';
 import {
   computeExamScore100,
   getFillSpec,
@@ -495,6 +500,15 @@ export function PracticePage() {
       items: gradedItems,
     };
     saveExam(gradedExam);
+    const answeredCount = activeExam.items.filter(
+      (it) =>
+        (it.userChoice && it.userChoice.length > 0) ||
+        (it.userBlanks && it.userBlanks.some((b) => b.trim().length > 0)) ||
+        Boolean(it.userText && it.userText.trim().length > 0)
+    ).length;
+    if (answeredCount > 0) {
+      void recordGlobalSolved(answeredCount, 'exam');
+    }
     setReviewFilter('all');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };

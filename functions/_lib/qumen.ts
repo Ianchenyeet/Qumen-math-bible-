@@ -1,7 +1,18 @@
+export interface D1PreparedStatementLike {
+  bind(...values: unknown[]): D1PreparedStatementLike;
+  first<T = Record<string, unknown>>(): Promise<T | null>;
+  run(): Promise<unknown>;
+}
+
+export interface D1DatabaseLike {
+  prepare(sql: string): D1PreparedStatementLike;
+}
+
 export interface PagesEnv {
   ASSETS: {
     fetch(input: RequestInfo | URL): Promise<Response>;
   };
+  DB?: D1DatabaseLike;
 }
 
 export interface PagesContext {

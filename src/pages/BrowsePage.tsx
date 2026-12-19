@@ -19,7 +19,7 @@ import { NetworkErrorCard, PageSkeleton } from '../components/LoadingSkeleton';
 import { MathPreview } from '../components/MathPreview';
 import { SealStamp } from '../components/SealStamp';
 import { useApp } from '../context/AppContext';
-import { fetchVolumeMap } from '../lib/dataLoader';
+import { fetchGlobalStats, fetchVolumeMap } from '../lib/dataLoader';
 import type { StatusFilter } from '../types/question';
 
 const STATUS_LABELS: Record<StatusFilter, string> = {
@@ -46,6 +46,19 @@ export function BrowsePage() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [showFilters, setShowFilters] = useState(false);
   const [page, setPage] = useState(1);
+  const [globalSolved, setGlobalSolved] = useState<number | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchGlobalStats().then((st) => {
+      if (!cancelled && st.available && st.totalSolved > 0) {
+        setGlobalSolved(st.totalSolved);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const pageSize = lowDataMode ? 10 : 20;
 
@@ -218,7 +231,18 @@ export function BrowsePage() {
                 {indexData.stats.variantCount}
               </strong>{' '}
               題變體（總計 {indexData.stats.totalCount} 題），含{' '}
-              {indexData.stats.svgCount} 幅幾何矢量圖形。
+              {indexData.stats.svgCount} 幅幾何矢量圖形
+              {globalSolved !== null && (
+                <>
+                  {' '}
+                  · 全站累積解題{' '}
+                  <strong className="text-[var(--seal-red)] font-semibold tabular-nums">
+                    {globalSolved.toLocaleString('zh-TW')}
+                  </strong>{' '}
+                  題
+                </>
+              )}
+              。
             </p>
           </div>
 

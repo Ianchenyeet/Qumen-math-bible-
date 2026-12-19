@@ -34,7 +34,9 @@ export function NotesPage() {
     () => searchParams.get('chapter') ?? 'all'
   );
   const [onlyDiagram, setOnlyDiagram] = useState(false);
-  const [onlyBookmarked, setOnlyBookmarked] = useState(false);
+  const [onlyBookmarked, setOnlyBookmarked] = useState(
+    () => searchParams.get('bookmarked') === '1'
+  );
   const [onlyUnread, setOnlyUnread] = useState(false);
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set(['N-001']));
   const [mobileTocOpen, setMobileTocOpen] = useState(false);
@@ -62,11 +64,14 @@ export function NotesPage() {
     };
   }, []);
 
-  // Sync URL ?chapter=... and #N-xxx deep links
+  // Sync URL ?chapter=... and ?bookmarked=1 deep links
   useEffect(() => {
     const ch = searchParams.get('chapter');
     if (ch) {
       setChapterFilter(ch);
+    }
+    if (searchParams.get('bookmarked') === '1') {
+      setOnlyBookmarked(true);
     }
   }, [searchParams]);
 
