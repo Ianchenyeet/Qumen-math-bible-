@@ -113,7 +113,7 @@ questionType: 多選
 category: 進階綜合
 topics: [等差等比數列, 海龍公式, 內切圓與外接圓半徑]
 keywords: [等比數列, 等差數列, 三角形面積, 外接圓半徑, 內切圓半徑]
-difficulty: 4
+difficulty: 5
 needsReview: false
 teacherTip: 先用面積與高求出底邊 $\overline{BC}$，再利用等差中項直接得出 $\overline{AC} = \frac{1}{2}\overline{BC}$，最後由海龍公式（或餘弦定理）解出 $\overline{AB}$。
 ---
@@ -810,7 +810,7 @@ questionType: 填充
 category: 進階綜合
 topics: [極坐標, 餘弦定理, 差角公式, 三角形面積]
 keywords: [四邊形頂點順序, 差角公式, 極坐標三角形面積]
-difficulty: 4
+difficulty: 5
 needsReview: false
 teacherTip: 四邊形 $ABCD$ 的頂點依序為 $A, B, C, D$，代表 $B$ 與 $D$ 分居對角線 $\overline{AC}$ 兩側，因此 $\angle CAD = 60^\circ - \alpha$，而非 $60^\circ + \alpha$！
 ---

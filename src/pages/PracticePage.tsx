@@ -125,9 +125,9 @@ const DIFFICULTY_MINUTES_BY_PACE: Record<TimerPace, Record<number, number>> = {
 };
 
 const TIMER_PACE_META: Array<{ key: TimerPace; label: string; desc: string }> = [
-  { key: 'standard', label: '標準（仿學測）', desc: '★1: 2分 · ★2: 3.5分 · ★3: 5分 · ★4: 7分' },
-  { key: 'relaxed', label: '從容（練習）', desc: '★1: 3分 · ★2: 5分 · ★3: 7分 · ★4: 9分' },
-  { key: 'sprint', label: '衝刺（高壓）', desc: '★1: 1.5分 · ★2: 2.5分 · ★3: 3.5分 · ★4: 5分' },
+  { key: 'standard', label: '標準（仿學測）', desc: '★1: 2分 · ★2: 3.5分 · ★3: 5分 · ★4: 7分 · ★5: 9分' },
+  { key: 'relaxed', label: '從容（練習）', desc: '★1: 3分 · ★2: 5分 · ★3: 7分 · ★4: 9分 · ★5: 12分' },
+  { key: 'sprint', label: '衝刺（高壓）', desc: '★1: 1.5分 · ★2: 2.5分 · ★3: 3.5分 · ★4: 5分 · ★5: 7分' },
 ];
 
   const [includeVariants, setIncludeVariants] = useState<boolean>(true);

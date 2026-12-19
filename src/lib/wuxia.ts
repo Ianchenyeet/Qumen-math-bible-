@@ -130,8 +130,8 @@ const SECRET_CODES: Array<{ keywords: string[]; hit: WuxiaSecretHit }> = [
     keywords: ['華山論劍'],
     hit: {
       title: '華山論劍 · 絕頂試鋒',
-      message: '華山絕頂風雪正急，可挑選全站難度 ★4 之題，或直接踏上密境挑戰「華山五絕」跨冊魔王試煉！',
-      actionLabel: '篩選高難度題（★4）',
+      message: '華山絕頂風雪正急，可挑選全站最高難度 ★5 之題，或直接踏上密境挑戰「華山五絕」跨冊魔王試煉！',
+      actionLabel: '篩選最高難度題（★5）',
       actionType: 'hard',
       secondaryBossLink: true,
     },

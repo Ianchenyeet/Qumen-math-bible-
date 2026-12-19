@@ -516,7 +516,7 @@ export function BrowsePage() {
                   type="button"
                   onClick={() => {
                     setQuery('');
-                    setDifficultyFilter('4');
+                    setDifficultyFilter('5');
                     setPage(1);
                   }}
                   className="px-3.5 py-1.5 rounded-sm bg-[var(--seal-red)] hover:opacity-90 text-[#faf7f0] text-xs font-serif-tc cursor-pointer"
