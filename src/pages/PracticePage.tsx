@@ -112,7 +112,23 @@ export function PracticePage() {
     const p = searchParams.get('pool');
     return p === 'wrong' || p === 'unseen' || p === 'bookmarked' || p === 'mastered' ? p : 'all';
   });
+type TimerPace = 'standard' | 'relaxed' | 'sprint';
+
+const DIFFICULTY_MINUTES_BY_PACE: Record<TimerPace, Record<number, number>> = {
+  standard: { 1: 2, 2: 3.5, 3: 5, 4: 7, 5: 9 },
+  relaxed: { 1: 3, 2: 5, 3: 7, 4: 9, 5: 12 },
+  sprint: { 1: 1.5, 2: 2.5, 3: 3.5, 4: 5, 5: 7 },
+};
+
+const TIMER_PACE_META: Array<{ key: TimerPace; label: string; desc: string }> = [
+  { key: 'standard', label: '標準（仿學測）', desc: '★1: 2分 · ★2: 3.5分 · ★3: 5分 · ★4: 7分' },
+  { key: 'relaxed', label: '從容（練習）', desc: '★1: 3分 · ★2: 5分 · ★3: 7分 · ★4: 9分' },
+  { key: 'sprint', label: '衝刺（高壓）', desc: '★1: 1.5分 · ★2: 2.5分 · ★3: 3.5分 · ★4: 5分' },
+];
+
   const [includeVariants, setIncludeVariants] = useState<boolean>(true);
+  const [timerMode, setTimerMode] = useState<'none' | 'dynamic' | 'fixed'>('none');
+  const [timerPace, setTimerPace] = useState<TimerPace>('standard');
   const [durationMinutes, setDurationMinutes] = useState<number>(0);
   const [examTitleInput, setExamTitleInput] = useState<string>('');
 
@@ -290,6 +306,7 @@ export function PracticePage() {
       questionId: string;
       volume: number;
       chapter: string;
+      difficulty: number;
       version: ExamItemVersion;
     }> = [];
 
@@ -299,6 +316,7 @@ export function PracticePage() {
         questionId: item.id,
         volume: item.volume,
         chapter: item.chapter,
+        difficulty: item.difficulty,
         version: 'original',
       });
       if (includeVariants) {
@@ -308,6 +326,7 @@ export function PracticePage() {
             questionId: item.id,
             volume: item.volume,
             chapter: item.chapter,
+            difficulty: item.difficulty,
             version: 'A',
           });
         }
@@ -317,6 +336,7 @@ export function PracticePage() {
             questionId: item.id,
             volume: item.volume,
             chapter: item.chapter,
+            difficulty: item.difficulty,
             version: 'B',
           });
         }
@@ -329,6 +349,14 @@ export function PracticePage() {
   const parsedCount = Number.parseInt(customCountInput, 10);
   const isCountValid =
     Number.isFinite(parsedCount) && parsedCount >= 1 && parsedCount <= maxPoolSize;
+
+  const estimatedDynamicMinutes = useMemo(() => {
+    if (!isCountValid || candidatePool.length === 0) return null;
+    const table = DIFFICULTY_MINUTES_BY_PACE[timerPace];
+    const totalPoolMins = candidatePool.reduce((sum, p) => sum + (table[p.difficulty] ?? table[3]), 0);
+    const avg = totalPoolMins / candidatePool.length;
+    return Math.max(1, Math.ceil(avg * parsedCount));
+  }, [candidatePool, isCountValid, parsedCount, timerPace]);
 
   const toggleVolume = (v: number) => {
     setSelectedVolumes((prev) =>
@@ -377,13 +405,31 @@ export function PracticePage() {
             ? `${selectedChapters[0]} 模擬測驗（${parsedCount} 題）`
             : `綜合模擬考卷（${parsedCount} 題）`);
 
+      const computedDurationMinutes =
+        timerMode === 'dynamic'
+          ? Math.max(
+              1,
+              Math.ceil(
+                picked.reduce(
+                  (sum, p) =>
+                    sum +
+                    (DIFFICULTY_MINUTES_BY_PACE[timerPace][p.difficulty] ??
+                      DIFFICULTY_MINUTES_BY_PACE[timerPace][3]),
+                  0
+                )
+              )
+            )
+          : timerMode === 'fixed' && durationMinutes > 0
+            ? durationMinutes
+            : undefined;
+
       const newExam: ExamRecord = {
         id: `EXAM-${Date.now()}`,
         title: defaultTitle,
         createdAt: Date.now(),
         status: 'in_progress',
         includeVariants,
-        durationMinutes: durationMinutes > 0 ? durationMinutes : undefined,
+        durationMinutes: computedDurationMinutes,
         elapsedSeconds: 0,
         volumes: [...selectedVolumes],
         chapters: [...selectedChapters],
@@ -1540,13 +1586,37 @@ export function PracticePage() {
           </div>
 
           {/* Countdown timer */}
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             <label className="block text-sm font-serif-tc font-semibold">
               六、倒數計時（選填）
             </label>
             <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setTimerMode('none');
+                  setDurationMinutes(0);
+                }}
+                className={`px-3.5 py-1.5 rounded-sm text-xs sm:text-sm font-serif-tc border transition-colors cursor-pointer ${
+                  timerMode === 'none'
+                    ? 'bg-[var(--mineral-blue)] text-[#faf7f0] border-[var(--mineral-blue)]'
+                    : 'border-[var(--border-ink)] text-[var(--text-muted)] hover:text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]'
+                }`}
+              >
+                不計時
+              </button>
+              <button
+                type="button"
+                onClick={() => setTimerMode('dynamic')}
+                className={`px-3.5 py-1.5 rounded-sm text-xs sm:text-sm font-serif-tc border transition-colors cursor-pointer ${
+                  timerMode === 'dynamic'
+                    ? 'bg-[var(--seal-red)] text-[#faf7f0] border-[var(--seal-red)]'
+                    : 'border-[var(--border-ink)] text-[var(--text-muted)] hover:text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]'
+                }`}
+              >
+                依難度動態配時
+              </button>
               {[
-                { mins: 0, label: '不計時' },
                 { mins: 30, label: '30 分鐘' },
                 { mins: 50, label: '50 分鐘' },
                 { mins: 100, label: '100 分鐘（仿學測）' },
@@ -1554,9 +1624,12 @@ export function PracticePage() {
                 <button
                   key={mins}
                   type="button"
-                  onClick={() => setDurationMinutes(mins)}
+                  onClick={() => {
+                    setTimerMode('fixed');
+                    setDurationMinutes(mins);
+                  }}
                   className={`px-3.5 py-1.5 rounded-sm text-xs sm:text-sm font-serif-tc border transition-colors cursor-pointer ${
-                    durationMinutes === mins
+                    timerMode === 'fixed' && durationMinutes === mins
                       ? 'bg-[var(--mineral-blue)] text-[#faf7f0] border-[var(--mineral-blue)]'
                       : 'border-[var(--border-ink)] text-[var(--text-muted)] hover:text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]'
                   }`}
@@ -1565,6 +1638,39 @@ export function PracticePage() {
                 </button>
               ))}
             </div>
+
+            {timerMode === 'dynamic' && (
+              <div className="p-3.5 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-subtle)]/45 space-y-2.5">
+                <div className="flex flex-wrap gap-2">
+                  {TIMER_PACE_META.map((p) => (
+                    <button
+                      key={p.key}
+                      type="button"
+                      onClick={() => setTimerPace(p.key)}
+                      className={`px-3 py-1 rounded-sm text-xs font-serif-tc border transition-colors cursor-pointer ${
+                        timerPace === p.key
+                          ? 'bg-[var(--gold-ochre)] text-[#15130f] border-[var(--gold-ochre)] font-semibold'
+                          : 'border-[var(--border-ink)] text-[var(--text-muted)] hover:text-[var(--text-ink)]'
+                      }`}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="text-[11px] font-mono text-[var(--text-muted)]">
+                  {TIMER_PACE_META.find((p) => p.key === timerPace)?.desc}
+                </div>
+                {estimatedDynamicMinutes !== null && (
+                  <p className="text-xs font-serif-tc text-[var(--text-ink)]">
+                    依目前題池與題數預估約{' '}
+                    <strong className="text-[var(--seal-red)] tabular-nums">
+                      {estimatedDynamicMinutes}
+                    </strong>{' '}
+                    分鐘（出卷時依實際抽中各題難度精準加總）
+                  </p>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Variants toggle */}
