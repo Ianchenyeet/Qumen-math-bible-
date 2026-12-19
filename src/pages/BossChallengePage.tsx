@@ -16,7 +16,7 @@ import { FillBlankInput } from '../components/FillBlankInput';
 import { MathContent } from '../components/MathContent';
 import { SealStamp } from '../components/SealStamp';
 import { useApp } from '../context/AppContext';
-import { BOSS_QUESTIONS, type BossQuestion } from '../data/bossQuestions';
+import { pickRandomBossSet, type BossQuestion } from '../data/bossQuestions';
 import {
   fetchHallOfFame,
   recordGlobalSolved,
@@ -51,10 +51,12 @@ function BossCard({ boss, solvedAt, onSolved }: BossCardProps) {
     const res = gradeFillBlanks(values, boss.fillBlanks);
     if (res.isAllCorrect) {
       if (!solvedAt) {
-        onSolved(boss.id);
-        void recordGlobalSolved(1, 'single');
+        onSolved(boss.tierId);
       }
+      void recordGlobalSolved(1, 'single', 1, 0);
       setShowSolution(true);
+    } else {
+      void recordGlobalSolved(1, 'single', 0, 1);
     }
   };
 
@@ -86,6 +88,9 @@ function BossCard({ boss, solvedAt, onSolved }: BossCardProps) {
               </h2>
               <span className="text-xs px-2 py-0.5 rounded-sm bg-[var(--seal-red)] text-[#faf7f0] font-mono font-bold">
                 {boss.rankLabel}
+              </span>
+              <span className="text-xs px-2 py-0.5 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-card)] text-[var(--text-muted)] font-serif-tc">
+                卷{boss.variantLabel}
               </span>
               <span className="text-xs px-2 py-0.5 rounded-sm border border-[var(--seal-red)]/40 bg-[var(--seal-red)]/10 text-[var(--seal-red)] font-serif-tc">
                 《{boss.skill}》
@@ -298,7 +303,8 @@ export function BossChallengePage() {
     }
   };
 
-  const solvedCount = BOSS_QUESTIONS.filter((b) => Boolean(bossProgress[b.id])).length;
+  const [activeBosses] = useState<BossQuestion[]>(() => pickRandomBossSet());
+  const solvedCount = activeBosses.filter((b) => Boolean(bossProgress[b.tierId])).length;
   const completionDate = useMemo(() => {
     const times = Object.values(bossProgress).map((v) => v.solvedAt);
     const latest = times.length > 0 ? Math.max(...times) : Date.now();
@@ -322,7 +328,7 @@ export function BossChallengePage() {
             <span>返回卷目總覽</span>
           </Link>
           <span className="text-xs font-serif-tc px-2.5 py-1 rounded-sm border border-[var(--gold-ochre)]/50 bg-[var(--gold-ochre)]/10 text-[var(--gold-ochre)] tabular-nums">
-            破關進度：{solvedCount} / {BOSS_QUESTIONS.length} 關
+            破關進度：{solvedCount} / {activeBosses.length} 關
           </span>
         </div>
 
@@ -337,19 +343,19 @@ export function BossChallengePage() {
             華山絕頂 · 五絕魔王試煉
           </h1>
           <p className="text-xs sm:text-sm text-[var(--text-muted)] leading-relaxed max-w-2xl">
-            五道融合《瞿門秘笈》第一至三冊核心觀念的跨章節壓軸題。每破一關可得一枚「五絕印信」；五關全破即解鎖隱藏限定「
+            共收錄 <strong className="text-[var(--text-ink)]">20 題</strong>（每級 4 題），每次重新開啟密境皆會從各級隨機抽取 1 題，防止背答案！每破一關可得一枚「五絕印信」；五關全破即解鎖隱藏限定「
             <strong className="text-[var(--gold-ochre)]">黑金秘笈</strong>」主題、頂部「
-            <strong className="text-[var(--gold-ochre)]">宗師金印</strong>」與專屬可填名《華山論劍 · 破關帖》。
+            <strong className="text-[var(--gold-ochre)]">宗師金印</strong>」與《華山論劍 · 破關帖》英雄榜。
           </p>
         </div>
 
         {/* 5 Seal Medallions */}
         <div className="flex flex-wrap items-center gap-2.5 pt-2">
-          {BOSS_QUESTIONS.map((b) => {
-            const done = Boolean(bossProgress[b.id]);
+          {activeBosses.map((b) => {
+            const done = Boolean(bossProgress[b.tierId]);
             return (
               <button
-                key={b.id}
+                key={b.tierId}
                 type="button"
                 onClick={() =>
                   document.getElementById(b.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -468,9 +474,9 @@ export function BossChallengePage() {
               獨闖華山絕頂，破盡東邪、西毒、南帝、北丐、中神通五道跨冊壓軸題，功力臻至化境，特頒此帖以誌其功。
             </p>
             <div className="flex flex-wrap items-center justify-center gap-3 py-2">
-              {BOSS_QUESTIONS.map((b) => (
+              {activeBosses.map((b) => (
                 <SealStamp
-                  key={b.id}
+                  key={b.tierId}
                   text={b.seal}
                   size="md"
                   variant="solid"
@@ -562,11 +568,11 @@ export function BossChallengePage() {
 
       {/* 5 Boss Cards */}
       <div className="space-y-5 no-print">
-        {BOSS_QUESTIONS.map((boss) => (
+        {activeBosses.map((boss) => (
           <BossCard
             key={boss.id}
             boss={boss}
-            solvedAt={bossProgress[boss.id]?.solvedAt}
+            solvedAt={bossProgress[boss.tierId]?.solvedAt}
             onSolved={markBossSolved}
           />
         ))}

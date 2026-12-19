@@ -571,14 +571,17 @@ const TIMER_PACE_META: Array<{ key: TimerPace; label: string; desc: string }> = 
       items: gradedItems,
     };
     saveExam(gradedExam);
-    const answeredCount = activeExam.items.filter(
+    const answeredItems = gradedItems.filter(
       (it) =>
         (it.userChoice && it.userChoice.length > 0) ||
         (it.userBlanks && it.userBlanks.some((b) => b.trim().length > 0)) ||
         Boolean(it.userText && it.userText.trim().length > 0)
-    ).length;
+    );
+    const answeredCount = answeredItems.length;
     if (answeredCount > 0) {
-      void recordGlobalSolved(answeredCount, 'exam');
+      const answeredCorrect = answeredItems.filter((it) => it.grade === 'correct').length;
+      const answeredWrong = answeredItems.filter((it) => it.grade === 'wrong').length;
+      void recordGlobalSolved(answeredCount, 'exam', answeredCorrect, answeredWrong);
     }
     setReviewFilter('all');
     window.scrollTo({ top: 0, behavior: 'smooth' });

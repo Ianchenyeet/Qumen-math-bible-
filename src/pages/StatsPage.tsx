@@ -219,14 +219,35 @@ export function StatsPage() {
             全站所有使用者累積作答總題數（含單題練習判題與模擬考卷交卷）
           </div>
         </div>
-        <div className="text-right">
+        <div className="text-right space-y-1">
           {globalStats === null ? (
             <div className="text-lg font-serif-tc text-[var(--text-muted)]">載入中⋯</div>
           ) : globalStats.available ? (
-            <div className="text-3xl font-serif-tc font-bold text-[var(--text-ink)] tabular-nums">
-              {globalStats.totalSolved.toLocaleString('zh-TW')}
-              <span className="text-sm font-normal text-[var(--text-muted)] ml-1.5">題</span>
-            </div>
+            <>
+              <div className="text-3xl font-serif-tc font-bold text-[var(--text-ink)] tabular-nums">
+                {globalStats.totalSolved.toLocaleString('zh-TW')}
+                <span className="text-sm font-normal text-[var(--text-muted)] ml-1.5">題</span>
+              </div>
+              <div className="flex flex-wrap justify-end items-center gap-x-3 gap-y-0.5 text-xs font-serif-tc tabular-nums">
+                <span className="text-[var(--jade-green)] font-semibold">
+                  答對 {globalStats.totalCorrect.toLocaleString('zh-TW')}
+                </span>
+                <span className="text-[var(--seal-red)] font-semibold">
+                  答錯 {globalStats.totalWrong.toLocaleString('zh-TW')}
+                </span>
+                {globalStats.totalCorrect + globalStats.totalWrong > 0 && (
+                  <span className="text-[var(--text-muted)]">
+                    答對率{' '}
+                    {Math.round(
+                      (globalStats.totalCorrect /
+                        (globalStats.totalCorrect + globalStats.totalWrong)) *
+                        100
+                    )}
+                    %
+                  </span>
+                )}
+              </div>
+            </>
           ) : (
             <div className="text-sm font-serif-tc text-[var(--text-muted)]">暫時無法連線統計</div>
           )}

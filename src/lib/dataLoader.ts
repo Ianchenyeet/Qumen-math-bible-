@@ -247,6 +247,8 @@ export async function downloadAllOfflineData(
 
 export interface GlobalStats {
   totalSolved: number;
+  totalCorrect: number;
+  totalWrong: number;
   updatedAt: number;
   available: boolean;
 }
@@ -257,29 +259,42 @@ export async function fetchGlobalStats(): Promise<GlobalStats> {
     const timer = window.setTimeout(() => controller.abort(), 5000);
     const res = await fetch('/api/stats', { signal: controller.signal });
     window.clearTimeout(timer);
-    if (!res.ok) return { totalSolved: 0, updatedAt: 0, available: false };
+    if (!res.ok) {
+      return { totalSolved: 0, totalCorrect: 0, totalWrong: 0, updatedAt: 0, available: false };
+    }
     const data = (await res.json()) as Partial<GlobalStats>;
     return {
       totalSolved: Number(data.totalSolved ?? 0),
+      totalCorrect: Number(data.totalCorrect ?? 0),
+      totalWrong: Number(data.totalWrong ?? 0),
       updatedAt: Number(data.updatedAt ?? 0),
       available: Boolean(data.available),
     };
   } catch {
-    return { totalSolved: 0, updatedAt: 0, available: false };
+    return { totalSolved: 0, totalCorrect: 0, totalWrong: 0, updatedAt: 0, available: false };
   }
 }
 
 export async function recordGlobalSolved(
   count: number,
-  source: 'single' | 'exam'
+  source: 'single' | 'exam',
+  correctCount = 0,
+  wrongCount = 0
 ): Promise<number | null> {
   const safeCount = Math.min(100, Math.max(0, Math.floor(count)));
   if (safeCount <= 0) return null;
+  const safeCorrect = Math.min(safeCount, Math.max(0, Math.floor(correctCount)));
+  const safeWrong = Math.min(safeCount - safeCorrect, Math.max(0, Math.floor(wrongCount)));
   try {
     const res = await fetch('/api/stats', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ count: safeCount, source }),
+      body: JSON.stringify({
+        count: safeCount,
+        correctCount: safeCorrect,
+        wrongCount: safeWrong,
+        source,
+      }),
       keepalive: true,
     });
     if (!res.ok) return null;

@@ -155,7 +155,7 @@ export function QuestionCard({
     const isCorrect =
       correctSet.size === selectedSet.size &&
       [...correctSet].every((c) => selectedSet.has(c));
-    void recordGlobalSolved(1, 'single');
+    void recordGlobalSolved(1, 'single', isCorrect ? 1 : 0, isCorrect ? 0 : 1);
     onAttempted?.(isCorrect);
   };
 
@@ -182,7 +182,7 @@ export function QuestionCard({
     if (fillValues.every((v) => !v.trim())) return;
     setSubmitted(true);
     const res = gradeFillBlanks(fillValues, currentFillSpec.fillBlanks);
-    void recordGlobalSolved(1, 'single');
+    void recordGlobalSolved(1, 'single', res.isAllCorrect ? 1 : 0, res.isAllCorrect ? 0 : 1);
     onAttempted?.(res.isAllCorrect);
   };
 
