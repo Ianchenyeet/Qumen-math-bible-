@@ -319,7 +319,7 @@ export interface HallOfFameResponse {
 
 export async function fetchHallOfFame(): Promise<HallOfFameResponse> {
   try {
-    const res = await fetch('/api/hall-of-fame?cleared=5', { cache: 'no-store' });
+    const res = await fetch('/api/hall-of-fame', { cache: 'no-store' });
     if (!res.ok) return { entries: [], total: 0, available: false };
     const data = (await res.json()) as Partial<HallOfFameResponse>;
     return {

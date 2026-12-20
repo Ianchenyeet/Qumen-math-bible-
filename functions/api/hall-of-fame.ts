@@ -12,11 +12,6 @@ export async function onRequestOptions() {
 
 export async function onRequestGet(ctx: PagesContext) {
   try {
-    const url = new URL(ctx.request.url);
-    if (url.searchParams.get('cleared') !== '5') {
-      return jsonResponse({ error: '僅限五絕全破者查閱華山英雄榜' }, 403);
-    }
-
     const db = ctx.env.DB;
     if (!db) {
       return jsonResponse({ entries: [], total: 0, available: false }, 200, {

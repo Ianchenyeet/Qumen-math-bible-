@@ -31,23 +31,74 @@ const STATUS_LABELS: Record<StatusFilter, string> = {
   bookmarked: '已珍藏',
 };
 
+const BROWSE_FILTERS_KEY = 'qumen_browse_filters_v1';
+
+interface SavedBrowseFilters {
+  query?: string;
+  volumeFilter?: string;
+  chapterFilter?: string;
+  typeFilter?: string;
+  difficultyFilter?: string;
+  statusFilter?: StatusFilter;
+  showFilters?: boolean;
+  page?: number;
+}
+
+function loadSavedBrowseFilters(): SavedBrowseFilters {
+  try {
+    const raw = sessionStorage.getItem(BROWSE_FILTERS_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as SavedBrowseFilters) : {};
+  } catch {
+    return {};
+  }
+}
+
 export function BrowsePage() {
   const { indexData, indexLoading, indexPartial, indexError, reloadIndex, lowDataMode, progress } = useApp();
   const [searchParams, setSearchParams] = useSearchParams();
+  const [savedInit] = useState<SavedBrowseFilters>(() => loadSavedBrowseFilters());
 
-  const [query, setQuery] = useState(() => searchParams.get('q') ?? '');
+  const [query, setQuery] = useState(() => searchParams.get('q') ?? savedInit.query ?? '');
   const deferredQuery = useDeferredValue(query);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
-  const [volumeFilter, setVolumeFilter] = useState<string>('all');
+  const [volumeFilter, setVolumeFilter] = useState<string>(() => savedInit.volumeFilter ?? 'all');
   const [chapterFilter, setChapterFilter] = useState<string>(
-    () => searchParams.get('chapter') ?? 'all'
+    () => searchParams.get('chapter') ?? savedInit.chapterFilter ?? 'all'
   );
-  const [typeFilter, setTypeFilter] = useState<string>('all');
-  const [difficultyFilter, setDifficultyFilter] = useState<string>('all');
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
-  const [showFilters, setShowFilters] = useState(false);
-  const [page, setPage] = useState(1);
+  const [typeFilter, setTypeFilter] = useState<string>(() => savedInit.typeFilter ?? 'all');
+  const [difficultyFilter, setDifficultyFilter] = useState<string>(
+    () => savedInit.difficultyFilter ?? 'all'
+  );
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>(
+    () => savedInit.statusFilter ?? 'all'
+  );
+  const [showFilters, setShowFilters] = useState<boolean>(() => Boolean(savedInit.showFilters));
+  const [page, setPage] = useState<number>(() =>
+    searchParams.get('q') !== null || searchParams.get('chapter') !== null
+      ? 1
+      : Math.max(1, savedInit.page ?? 1)
+  );
   const [globalSolved, setGlobalSolved] = useState<number | null>(null);
+
+  useEffect(() => {
+    try {
+      const payload: SavedBrowseFilters = {
+        query,
+        volumeFilter,
+        chapterFilter,
+        typeFilter,
+        difficultyFilter,
+        statusFilter,
+        showFilters,
+        page,
+      };
+      sessionStorage.setItem(BROWSE_FILTERS_KEY, JSON.stringify(payload));
+    } catch {
+      // ignore
+    }
+  }, [query, volumeFilter, chapterFilter, typeFilter, difficultyFilter, statusFilter, showFilters, page]);
 
   useEffect(() => {
     let cancelled = false;
@@ -191,6 +242,11 @@ export function BrowsePage() {
     setStatusFilter('all');
     setPage(1);
     setSearchParams({}, { replace: true });
+    try {
+      sessionStorage.removeItem(BROWSE_FILTERS_KEY);
+    } catch {
+      // ignore
+    }
   };
 
   if (indexLoading) {

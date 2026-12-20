@@ -242,6 +242,7 @@ export function BossChallengePage() {
     goldTheme,
     toggleGoldTheme,
   } = useApp();
+  const [activeTab, setActiveTab] = useState<'challenge' | 'leaderboard'>('challenge');
   const [challengerName, setChallengerName] = useState(() => bossSignature?.name ?? '瞿門弟子');
   const [hallEntries, setHallEntries] = useState<HallOfFameEntry[] | null>(null);
   const [hallAvailable, setHallAvailable] = useState(true);
@@ -253,7 +254,6 @@ export function BossChallengePage() {
   }, [bossSignature]);
 
   useEffect(() => {
-    if (!allBossesCleared) return;
     let cancelled = false;
     fetchHallOfFame().then((res) => {
       if (cancelled) return;
@@ -263,7 +263,7 @@ export function BossChallengePage() {
     return () => {
       cancelled = true;
     };
-  }, [allBossesCleared]);
+  }, []);
 
   const handleSignHallOfFame = async () => {
     if (bossSignature || signing) return;
@@ -370,9 +370,14 @@ export function BossChallengePage() {
               <button
                 key={b.tierId}
                 type="button"
-                onClick={() =>
-                  document.getElementById(b.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-                }
+                onClick={() => {
+                  setActiveTab('challenge');
+                  window.setTimeout(() => {
+                    document
+                      .getElementById(b.id)
+                      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }, 50);
+                }}
                 className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-sm border text-xs font-serif-tc transition-all cursor-pointer ${
                   done
                     ? 'border-[var(--gold-ochre)] bg-[var(--gold-ochre)]/15 text-[var(--gold-ochre)] font-semibold'
@@ -396,8 +401,140 @@ export function BossChallengePage() {
         </div>
       </section>
 
+      {/* Top Tabs: Challenge vs Leaderboard */}
+      <div className="flex items-center gap-2 border-b border-[var(--border-ink)] no-print">
+        <button
+          type="button"
+          onClick={() => setActiveTab('challenge')}
+          className={`px-4 py-2 text-sm font-serif-tc border-b-2 transition-colors cursor-pointer ${
+            activeTab === 'challenge'
+              ? 'border-[var(--seal-red)] text-[var(--text-ink)] font-bold'
+              : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-ink)]'
+          }`}
+        >
+          五絕試煉（答題）
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('leaderboard')}
+          className={`inline-flex items-center gap-1.5 px-4 py-2 text-sm font-serif-tc border-b-2 transition-colors cursor-pointer ${
+            activeTab === 'leaderboard'
+              ? 'border-[var(--gold-ochre)] text-[var(--gold-ochre)] font-bold'
+              : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-ink)]'
+          }`}
+        >
+          <Trophy className="w-4 h-4" />
+          <span>
+            華山英雄榜{hallEntries !== null ? `（${hallEntries.length}）` : ''}
+          </span>
+        </button>
+      </div>
+
+      {/* Leaderboard Tab View (visible to all visitors of /secret/huashan) */}
+      {activeTab === 'leaderboard' && (
+        <section className="classical-frame rounded-md p-5 space-y-4 no-print">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-ink)] pb-2.5">
+            <div className="flex items-center gap-2">
+              <Trophy className="w-4 h-4 text-[var(--gold-ochre)]" />
+              <h2 className="font-serif-tc font-bold text-base text-[var(--gold-ochre)]">
+                華山論劍 · 破關英雄榜
+              </h2>
+            </div>
+            <span className="text-[11px] font-serif-tc text-[var(--text-muted)]">
+              依破關題名先後排序 · 每個本機紀錄限簽一次
+            </span>
+          </div>
+
+          {!allBossesCleared ? (
+            <div className="px-3.5 py-2.5 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-subtle)]/50 text-xs font-serif-tc text-[var(--text-muted)] flex flex-wrap items-center justify-between gap-2">
+              <span>
+                尚差 <strong className="text-[var(--seal-red)]">{5 - solvedCount}</strong> 關即可五絕全破；全破後即可在此題名刻入英雄榜！
+              </span>
+              <button
+                type="button"
+                onClick={() => setActiveTab('challenge')}
+                className="text-[var(--gold-ochre)] hover:underline cursor-pointer"
+              >
+                返回答題 →
+              </button>
+            </div>
+          ) : !bossSignature ? (
+            <div className="px-3.5 py-2.5 rounded-sm border border-[var(--gold-ochre)]/50 bg-[var(--gold-ochre)]/10 text-xs font-serif-tc text-[var(--gold-ochre)] flex flex-wrap items-center justify-between gap-2">
+              <span>您已五絕全破！尚未在英雄榜題名。</span>
+              <button
+                type="button"
+                onClick={() => setActiveTab('challenge')}
+                className="px-3 py-1 rounded-sm bg-[var(--gold-ochre)] text-[#15130f] font-semibold cursor-pointer"
+              >
+                前往題名留影 →
+              </button>
+            </div>
+          ) : null}
+
+          {hallEntries === null ? (
+            <p className="text-xs font-serif-tc text-[var(--text-muted)]">英雄榜載入中⋯</p>
+          ) : !hallAvailable ? (
+            <p className="text-xs font-serif-tc text-[var(--text-muted)]">
+              目前暫時無法連線至英雄榜。
+            </p>
+          ) : hallEntries.length === 0 ? (
+            <p className="text-xs font-serif-tc text-[var(--text-muted)]">
+              目前尚無豪俠題名，誰將成為第一位登上華山英雄榜的宗師？
+            </p>
+          ) : (
+            <div className="divide-y divide-[var(--border-ink)]/50">
+              {hallEntries.map((entry) => {
+                const isMe =
+                  bossSignature &&
+                  entry.rank === bossSignature.rank &&
+                  entry.name === bossSignature.name;
+                return (
+                  <div
+                    key={`${entry.rank}-${entry.clearedAt}`}
+                    className={`py-2.5 px-2 flex items-center justify-between gap-3 text-sm ${
+                      isMe ? 'bg-[var(--gold-ochre)]/12 rounded-sm' : ''
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span
+                        className={`w-12 text-xs font-mono font-bold shrink-0 ${
+                          entry.rank === 1
+                            ? 'text-[var(--gold-ochre)]'
+                            : entry.rank <= 3
+                              ? 'text-[var(--seal-red)]'
+                              : 'text-[var(--text-muted)]'
+                        }`}
+                      >
+                        第 {entry.rank} 位
+                      </span>
+                      <span className="font-serif-tc font-semibold text-[var(--text-ink)] truncate">
+                        {entry.name}
+                        {isMe && (
+                          <span className="ml-1.5 text-[11px] font-normal text-[var(--gold-ochre)]">
+                            （您）
+                          </span>
+                        )}
+                      </span>
+                    </div>
+                    <span className="text-[11px] font-mono text-[var(--text-muted)] shrink-0">
+                      {new Date(entry.clearedAt).toLocaleString('zh-TW', {
+                        year: 'numeric',
+                        month: '2-digit',
+                        day: '2-digit',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
+
       {/* Grand Reward Panel (unlocked when all 5 cleared) */}
-      {allBossesCleared && (
+      {activeTab === 'challenge' && allBossesCleared && (
         <section className="space-y-4">
           <div className="classical-frame rounded-md p-5 border-l-[4px] border-l-[var(--gold-ochre)] space-y-3 no-print">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -588,16 +725,18 @@ export function BossChallengePage() {
       )}
 
       {/* 5 Boss Cards */}
-      <div className="space-y-5 no-print">
-        {activeBosses.map((boss) => (
-          <BossCard
-            key={boss.id}
-            boss={boss}
-            solvedAt={bossProgress[boss.tierId]?.solvedAt}
-            onSolved={markBossSolved}
-          />
-        ))}
-      </div>
+      {activeTab === 'challenge' && (
+        <div className="space-y-5 no-print">
+          {activeBosses.map((boss) => (
+            <BossCard
+              key={boss.id}
+              boss={boss}
+              solvedAt={bossProgress[boss.tierId]?.solvedAt}
+              onSolved={markBossSolved}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 }
