@@ -97,6 +97,7 @@ export function PracticePage() {
     examHistory,
     saveExam,
     deleteExam,
+    cultivation,
     recordGradedAttempt,
     recordCorrection,
   } = useApp();
@@ -337,6 +338,24 @@ const TIMER_PACE_META: Array<{ key: TimerPace; label: string; desc: string }> = 
     progress,
   ]);
 
+  // Track every question/variant slot the user has already attempted (via graded exams or single-question practice)
+  const attemptedVersionKeys = useMemo(() => {
+    const set = new Set<string>(Object.keys(cultivation.items));
+    for (const ex of examHistory) {
+      if (ex.status !== 'graded') continue;
+      for (const it of ex.items) {
+        const answered =
+          (it.userChoice && it.userChoice.length > 0) ||
+          (it.userBlanks && it.userBlanks.some((b) => b.trim().length > 0)) ||
+          Boolean(it.userText && it.userText.trim().length > 0) ||
+          it.grade === 'correct' ||
+          it.grade === 'wrong';
+        if (answered) set.add(it.key);
+      }
+    }
+    return set;
+  }, [cultivation.items, examHistory]);
+
   // Exact unique candidate slots: each original + variant A + variant B counts as 1 distinct item
   const candidatePool = useMemo(() => {
     const pool: Array<{
@@ -349,39 +368,48 @@ const TIMER_PACE_META: Array<{ key: TimerPace; label: string; desc: string }> = 
     }> = [];
 
     for (const item of candidateItems) {
-      pool.push({
-        key: `${item.id}#original`,
-        questionId: item.id,
-        volume: item.volume,
-        chapter: item.chapter,
-        difficulty: item.difficulty,
-        version: 'original',
-      });
+      const origKey = `${item.id}#original`;
+      if (!(statusPool === 'unseen' && attemptedVersionKeys.has(origKey))) {
+        pool.push({
+          key: origKey,
+          questionId: item.id,
+          volume: item.volume,
+          chapter: item.chapter,
+          difficulty: item.difficulty,
+          version: 'original',
+        });
+      }
       if (includeVariants) {
         if (item.variantTitles.length >= 1) {
-          pool.push({
-            key: `${item.id}#A`,
-            questionId: item.id,
-            volume: item.volume,
-            chapter: item.chapter,
-            difficulty: item.difficulty,
-            version: 'A',
-          });
+          const aKey = `${item.id}#A`;
+          if (!(statusPool === 'unseen' && attemptedVersionKeys.has(aKey))) {
+            pool.push({
+              key: aKey,
+              questionId: item.id,
+              volume: item.volume,
+              chapter: item.chapter,
+              difficulty: item.difficulty,
+              version: 'A',
+            });
+          }
         }
         if (item.variantTitles.length >= 2) {
-          pool.push({
-            key: `${item.id}#B`,
-            questionId: item.id,
-            volume: item.volume,
-            chapter: item.chapter,
-            difficulty: item.difficulty,
-            version: 'B',
-          });
+          const bKey = `${item.id}#B`;
+          if (!(statusPool === 'unseen' && attemptedVersionKeys.has(bKey))) {
+            pool.push({
+              key: bKey,
+              questionId: item.id,
+              volume: item.volume,
+              chapter: item.chapter,
+              difficulty: item.difficulty,
+              version: 'B',
+            });
+          }
         }
       }
     }
     return pool;
-  }, [candidateItems, includeVariants]);
+  }, [candidateItems, includeVariants, statusPool, attemptedVersionKeys]);
 
   const maxPoolSize = candidatePool.length;
   const parsedCount = Number.parseInt(customCountInput, 10);

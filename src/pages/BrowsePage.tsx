@@ -56,7 +56,7 @@ function loadSavedBrowseFilters(): SavedBrowseFilters {
 }
 
 export function BrowsePage() {
-  const { indexData, indexLoading, indexPartial, indexError, reloadIndex, lowDataMode, progress } = useApp();
+  const { indexData, indexLoading, indexPartial, indexError, reloadIndex, lowDataMode, progress, cultivation, examHistory } = useApp();
   const [searchParams, setSearchParams] = useSearchParams();
   const [savedInit] = useState<SavedBrowseFilters>(() => loadSavedBrowseFilters());
 
@@ -180,6 +180,27 @@ export function BrowsePage() {
     setPage(1);
   };
 
+  const attemptedQuestionIds = useMemo(() => {
+    const set = new Set<string>();
+    for (const k of Object.keys(cultivation.items)) {
+      const qId = k.split('#')[0];
+      if (qId) set.add(qId);
+    }
+    for (const ex of examHistory) {
+      if (ex.status !== 'graded') continue;
+      for (const it of ex.items) {
+        const answered =
+          (it.userChoice && it.userChoice.length > 0) ||
+          (it.userBlanks && it.userBlanks.some((b) => b.trim().length > 0)) ||
+          Boolean(it.userText && it.userText.trim().length > 0) ||
+          it.grade === 'correct' ||
+          it.grade === 'wrong';
+        if (answered) set.add(it.questionId);
+      }
+    }
+    return set;
+  }, [cultivation.items, examHistory]);
+
   const filteredItems = useMemo(() => {
     if (!indexData) return [];
     const q = deferredQuery.trim().toLowerCase();
@@ -195,7 +216,7 @@ export function BrowsePage() {
       if (difficultyFilter !== 'all' && String(item.difficulty) !== difficultyFilter) return false;
 
       const st = progress[item.id];
-      if (statusFilter === 'unseen' && st && (st.mastered || st.wrong || st.bookmarked)) {
+      if (statusFilter === 'unseen' && ((st && (st.mastered || st.wrong || st.bookmarked)) || attemptedQuestionIds.has(item.id))) {
         return false;
       }
       if (statusFilter === 'mastered' && !st?.mastered) return false;
@@ -219,6 +240,7 @@ export function BrowsePage() {
     difficultyFilter,
     statusFilter,
     progress,
+    attemptedQuestionIds,
   ]);
 
   const activeFilterCount =
