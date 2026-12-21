@@ -38,34 +38,34 @@ $$y - k = m(x - h) \pm r\sqrt{m^2 + 1}$$
     <line x1="60" y1="167" x2="70" y2="167" stroke-width="1.2"/>
     <line x1="60" y1="172" x2="70" y2="172" stroke-width="1.2"/>
     <!-- circle (partially below x-axis) -->
-    <circle cx="178" cy="112" r="46"/>
-    <!-- incident ray from light through P to reflection point (103,135) -->
-    <line x1="48" y1="32" x2="103" y2="135" marker-end="url(#arr29)"/>
-    <!-- reflected ray tangent to circle -->
-    <line x1="103" y1="135" x2="176" y2="18" marker-end="url(#arr29)"/>
-    <!-- virtual line from P' to reflection point -->
-    <line x1="65" y1="205" x2="103" y2="135" stroke-dasharray="4 3"/>
-    <!-- blocked lower tangent from P' -->
-    <line x1="65" y1="205" x2="270" y2="128" stroke-dasharray="3 3" opacity="0.6"/>
+    <circle cx="182" cy="116" r="44"/>
+    <!-- incident ray from light through P(65,65) to reflection point R1(114.6,135) -->
+    <line x1="40.2" y1="30.0" x2="114.6" y2="135" marker-end="url(#arr29)"/>
+    <!-- reflected ray exact tangent to circle at T1(146.1,90.6) -->
+    <line x1="114.6" y1="135" x2="189.3" y2="29.6" marker-end="url(#arr29)"/>
+    <!-- virtual line from P'(65,205) to reflection point R1 -->
+    <line x1="65" y1="205" x2="114.6" y2="135" stroke-dasharray="4 3"/>
+    <!-- blocked lower exact tangent from P' through (196.9,157.4) -->
+    <line x1="65" y1="205" x2="262.5" y2="133.7" stroke-dasharray="3 3" opacity="0.6"/>
   </g>
   <!-- points and labels left -->
   <g fill="currentColor" font-size="13" font-family="sans-serif">
     <circle cx="65" cy="65" r="3"/>
     <circle cx="65" cy="205" r="3"/>
-    <circle cx="103" cy="135" r="3.5"/>
-    <text x="42" y="25">光</text>
+    <circle cx="114.6" cy="135" r="3.5"/>
+    <text x="33" y="24">光</text>
     <text x="48" y="68">P</text>
     <text x="44" y="212">P'</text>
-    <text x="80" y="88" font-size="12">入射</text>
-    <text x="158" y="34" font-size="12">反射</text>
-    <text x="88" y="154" font-size="12">反射點</text>
-    <text x="275" y="128" font-size="12">x 軸</text>
-    <text x="252" y="155" font-size="12">鏡面</text>
-    <text x="148" y="196" font-size="11" opacity="0.85">被擋住，須刪除</text>
+    <text x="84" y="78" font-size="12">入射</text>
+    <text x="194" y="30" font-size="12">反射</text>
+    <text x="96" y="154" font-size="12">反射點</text>
+    <text x="272" y="126" font-size="12">x 軸</text>
+    <text x="258" y="155" font-size="12">鏡面</text>
+    <text x="146" y="204" font-size="11" opacity="0.85">被擋住，須刪除</text>
   </g>
-  <line x1="175" y1="182" x2="186" y2="162" stroke="currentColor" stroke-width="1" opacity="0.7" marker-end="url(#arr29)"/>
+  <line x1="176" y1="190" x2="191" y2="165" stroke="currentColor" stroke-width="1" opacity="0.7" marker-end="url(#arr29)"/>
 
-  <!-- Right diagram: circle fully above x-axis, two tangents from P' -->
+  <!-- Right diagram: circle fully above x-axis, two exact tangents from P' -->
   <g stroke="currentColor" fill="none" stroke-width="1.5">
     <!-- x-axis (mirror) -->
     <line x1="335" y1="135" x2="620" y2="135" marker-end="url(#arr29)"/>
@@ -79,33 +79,33 @@ $$y - k = m(x - h) \pm r\sqrt{m^2 + 1}$$
     <line x1="373" y1="167" x2="383" y2="167" stroke-width="1.2"/>
     <line x1="373" y1="172" x2="383" y2="172" stroke-width="1.2"/>
     <!-- circle above x-axis -->
-    <circle cx="505" cy="76" r="40"/>
-    <!-- ray 1: P to (421,135) then tangent left/top -->
-    <line x1="364" y1="30" x2="421" y2="135" marker-end="url(#arr29)"/>
-    <line x1="421" y1="135" x2="492" y2="18" marker-end="url(#arr29)"/>
-    <line x1="378" y1="205" x2="421" y2="135" stroke-dasharray="4 3"/>
-    <!-- ray 2: P to (485,135) then tangent right/bottom -->
-    <line x1="364" y1="48" x2="485" y2="135" marker-end="url(#arr29)"/>
-    <line x1="485" y1="135" x2="598" y2="50" marker-end="url(#arr29)"/>
-    <line x1="378" y1="205" x2="485" y2="135" stroke-dasharray="4 3"/>
+    <circle cx="508" cy="76" r="38"/>
+    <!-- ray 1: through P(378,65) to (423.9,135) then exact tangent at (476.2,55.2) -->
+    <line x1="355.1" y1="30.0" x2="423.9" y2="135" marker-end="url(#arr29)"/>
+    <line x1="423.9" y1="135" x2="498.6" y2="21.0" marker-end="url(#arr29)"/>
+    <line x1="378" y1="205" x2="423.9" y2="135" stroke-dasharray="4 3"/>
+    <!-- ray 2: P(378,65) to (486.6,135) then exact tangent at (528.6,108.0) -->
+    <line x1="378" y1="65" x2="486.6" y2="135" marker-end="url(#arr29)"/>
+    <line x1="486.6" y1="135" x2="600.7" y2="61.4" marker-end="url(#arr29)"/>
+    <line x1="378" y1="205" x2="486.6" y2="135" stroke-dasharray="4 3"/>
   </g>
   <g fill="currentColor" font-size="13" font-family="sans-serif">
     <circle cx="378" cy="65" r="3"/>
     <circle cx="378" cy="205" r="3"/>
-    <circle cx="421" cy="135" r="3.5"/>
-    <circle cx="485" cy="135" r="3.5"/>
-    <text x="355" y="24">光</text>
-    <text x="361" y="68">P</text>
-    <text x="357" y="212">P'</text>
-    <text x="392" y="108" font-size="11">入射</text>
-    <text x="415" y="74" font-size="11">入射</text>
-    <text x="488" y="22" font-size="12">反射</text>
-    <text x="588" y="45" font-size="12">反射</text>
-    <text x="404" y="153" font-size="11">反射點</text>
-    <text x="470" y="153" font-size="11">反射點</text>
-    <text x="605" y="128" font-size="12">x 軸</text>
-    <text x="582" y="155" font-size="12">鏡面</text>
-    <text x="425" y="212" font-size="12">※ 會取捨其中一條入射線及反射線</text>
+    <circle cx="423.9" cy="135" r="3.5"/>
+    <circle cx="486.6" cy="135" r="3.5"/>
+    <text x="346" y="24">光</text>
+    <text x="360" y="68">P</text>
+    <text x="356" y="212">P'</text>
+    <text x="382" y="112" font-size="11">入射</text>
+    <text x="432" y="84" font-size="11">入射</text>
+    <text x="504" y="24" font-size="12">反射</text>
+    <text x="590" y="50" font-size="12">反射</text>
+    <text x="404" y="154" font-size="11">反射點</text>
+    <text x="474" y="154" font-size="11">反射點</text>
+    <text x="602" y="126" font-size="12">x 軸</text>
+    <text x="584" y="155" font-size="12">鏡面</text>
+    <text x="420" y="218" font-size="12">※ 會取捨其中一條入射線及反射線</text>
   </g>
 </svg>
 
@@ -557,7 +557,7 @@ $$y = f(x) = a(x - h)^3 + b(x - h) + k \quad \text{（留意要缺 } (x - h)^2 \
 - **→** 凡給定直線 $L: y = ax + b$、二次函數 $y = ax^2 + bx + c$ 與三次函數 $y = ax^3 + bx^2 + cx + d$ 的圖形，要能夠判別 $a, b, c$ 及 $d$ 的正、負號或零？
 - **→** 三次實係數函數 $y = f(x) = ax^3 + bx^2 + cx + d$ 的實根圖形（圖形上的黑點為反曲點）：
 
-<svg viewBox="0 0 640 180" xmlns="http://www.w3.org/2000/svg" style="max-width:640px;width:100%;height:auto;display:block;margin:12px auto;">
+<svg viewBox="0 0 640 185" xmlns="http://www.w3.org/2000/svg" style="max-width:640px;width:100%;height:auto;display:block;margin:12px auto;">
   <defs>
     <marker id="arr35" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
       <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor"/>
@@ -593,17 +593,17 @@ $$y = f(x) = a(x - h)^3 + b(x - h) + k \quad \text{（留意要缺 } (x - h)^2 \
   <g stroke="currentColor" fill="none" stroke-width="1.5">
     <line x1="430" y1="95" x2="615" y2="95" marker-end="url(#arr35)"/>
     <!-- a < 0 curve -->
-    <path d="M 442 78 C 462 78, 472 48, 488 55 C 504 62, 514 110, 526 150" stroke-width="1.8"/>
+    <path d="M 442 66 C 458 46, 474 44, 488 64 C 502 84, 512 118, 522 152" stroke-width="1.8"/>
     <!-- a > 0 curve -->
-    <path d="M 548 148 C 556 105, 566 64, 582 55 C 594 48, 602 35, 610 18" stroke-width="1.8"/>
+    <path d="M 544 152 C 554 114, 566 78, 582 62 C 594 50, 602 36, 610 18" stroke-width="1.8"/>
   </g>
   <g fill="currentColor" font-size="13" font-family="sans-serif">
-    <circle cx="497" cy="68" r="3.8"/>
-    <circle cx="574" cy="64" r="3.8"/>
-    <text x="488" y="38">a &lt; 0</text>
-    <text x="582" y="32">a &gt; 0</text>
+    <circle cx="488" cy="64" r="3.8"/>
+    <circle cx="582" cy="62" r="3.8"/>
+    <text x="468" y="34">a &lt; 0</text>
+    <text x="544" y="34">a &gt; 0</text>
     <text x="618" y="100">x</text>
-    <text x="505" y="170">一實根</text>
+    <text x="505" y="172">一實根</text>
   </g>
 </svg>
 

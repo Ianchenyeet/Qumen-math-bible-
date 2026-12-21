@@ -552,44 +552,56 @@ $\Rightarrow$ 重要題目：給定三高長，要會求 $\triangle ABC$ 的面�
 
 ### (4) 關於向量公式
 
-<svg viewBox="0 0 560 150" xmlns="http://www.w3.org/2000/svg" width="560" height="150">
+<svg viewBox="0 0 560 172" xmlns="http://www.w3.org/2000/svg" width="560" height="172">
+  <defs>
+    <marker id="arr19" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor"/>
+    </marker>
+  </defs>
   <!-- (i) Altitude on AB -->
   <g transform="translate(10,10)">
     <polygon points="85,15 20,115 155,115" fill="none" stroke="currentColor" stroke-width="1.8"/>
-    <!-- Altitude from C(155,115) to AB -->
-    <line x1="155" y1="115" x2="55" y2="61" stroke="currentColor" stroke-width="1.3" stroke-dasharray="4,2"/>
-    <circle cx="98" cy="84" r="3" fill="currentColor"/>
+    <!-- Altitude from C(155,115) to exact foot D(60.1, 53.3) on AB -->
+    <line x1="155" y1="115" x2="60.1" y2="53.3" stroke="currentColor" stroke-width="1.3" stroke-dasharray="4,2"/>
+    <polyline points="55.7,60.0 62.4,64.4 66.8,57.7" fill="none" stroke="currentColor" stroke-width="1.1"/>
+    <circle cx="107.5" cy="84.2" r="3" fill="currentColor"/>
     <text x="85" y="10" text-anchor="middle" font-size="13" fill="currentColor">A</text>
-    <text x="10" y="122" font-size="13" fill="currentColor">B</text>
+    <text x="8" y="122" font-size="13" fill="currentColor">B</text>
     <text x="160" y="122" font-size="13" fill="currentColor">C</text>
-    <text x="42" y="60" font-size="12" fill="currentColor">c</text>
+    <text x="34" y="82" font-size="12" fill="currentColor">c</text>
     <text x="128" y="62" font-size="12" fill="currentColor">b</text>
-    <text x="88" y="130" text-anchor="middle" font-size="12" fill="currentColor">a</text>
-    <text x="100" y="102" font-size="12" fill="currentColor">P</text>
-    <text x="88" y="143" text-anchor="middle" font-size="11" fill="currentColor">(i) AB 上的高</text>
+    <text x="88" y="131" text-anchor="middle" font-size="12" fill="currentColor">a</text>
+    <text x="107" y="102" font-size="12" fill="currentColor">P</text>
+    <text x="88" y="150" text-anchor="middle" font-size="12" fill="currentColor">(i) AB 上的高</text>
   </g>
   <!-- (ii) Perpendicular bisector of AB -->
   <g transform="translate(200,10)">
     <polygon points="85,15 20,115 155,115" fill="none" stroke="currentColor" stroke-width="1.8"/>
-    <!-- Midpoint of AB is (52.5, 65), normal vector (100, 65) -->
-    <line x1="25" y1="47" x2="115" y2="106" stroke="currentColor" stroke-width="1.3" stroke-dasharray="4,2"/>
-    <circle cx="82" cy="84" r="3" fill="currentColor"/>
+    <!-- Perpendicular bisector through midpoint M(52.5, 65) -->
+    <line x1="34.1" y1="53.0" x2="109.5" y2="102.1" stroke="currentColor" stroke-width="1.3" stroke-dasharray="4,2"/>
+    <polyline points="48.1,71.7 54.8,76.1 59.2,69.4" fill="none" stroke="currentColor" stroke-width="1.1"/>
+    <!-- Equal tick marks on AM and MB -->
+    <line x1="65.0" y1="36.2" x2="72.4" y2="41.0" stroke="currentColor" stroke-width="1.1"/>
+    <line x1="32.6" y1="86.2" x2="40.0" y2="91.0" stroke="currentColor" stroke-width="1.1"/>
+    <circle cx="86.0" cy="86.8" r="3" fill="currentColor"/>
     <text x="85" y="10" text-anchor="middle" font-size="13" fill="currentColor">A</text>
-    <text x="10" y="122" font-size="13" fill="currentColor">B</text>
+    <text x="8" y="122" font-size="13" fill="currentColor">B</text>
     <text x="160" y="122" font-size="13" fill="currentColor">C</text>
-    <text x="34" y="88" font-size="12" fill="currentColor">c</text>
+    <text x="28" y="92" font-size="12" fill="currentColor">c</text>
     <text x="128" y="62" font-size="12" fill="currentColor">b</text>
-    <text x="88" y="130" text-anchor="middle" font-size="12" fill="currentColor">a</text>
-    <text x="80" y="102" font-size="12" fill="currentColor">P</text>
-    <text x="88" y="143" text-anchor="middle" font-size="11" fill="currentColor">(ii) AB 中垂線</text>
+    <text x="88" y="131" text-anchor="middle" font-size="12" fill="currentColor">a</text>
+    <text x="86" y="104" font-size="12" fill="currentColor">P</text>
+    <text x="88" y="150" text-anchor="middle" font-size="12" fill="currentColor">(ii) AB 中垂線</text>
   </g>
   <!-- (iii) Cyclic vector sum -->
   <g transform="translate(390,10)">
-    <polygon points="80,20 25,115 135,115" fill="none" stroke="currentColor" stroke-width="1.8"/>
-    <text x="80" y="14" text-anchor="middle" font-size="13" fill="currentColor">A</text>
+    <line x1="80" y1="20" x2="25" y2="115" stroke="currentColor" stroke-width="1.8" marker-end="url(#arr19)"/>
+    <line x1="25" y1="115" x2="135" y2="115" stroke="currentColor" stroke-width="1.8" marker-end="url(#arr19)"/>
+    <line x1="135" y1="115" x2="80" y2="20" stroke="currentColor" stroke-width="1.8" marker-end="url(#arr19)"/>
+    <text x="80" y="13" text-anchor="middle" font-size="13" fill="currentColor">A</text>
     <text x="14" y="122" font-size="13" fill="currentColor">B</text>
     <text x="140" y="122" font-size="13" fill="currentColor">C</text>
-    <text x="80" y="143" text-anchor="middle" font-size="11" fill="currentColor">(iii) 封閉向量和為 0</text>
+    <text x="80" y="150" text-anchor="middle" font-size="12" fill="currentColor">(iii) 封閉向量和為 0</text>
   </g>
 </svg>
 

@@ -11,32 +11,34 @@ hasDiagram: true
 
 在空間中，過點 $A$ 的直線 $M$ 與平面 $E$ 垂直於點 $H$，又平面 $E$ 上取不過點 $H$ 的直線 $L$，作點 $H$ 在直線 $L$ 上的垂足點 $B$，則直線 $AB$ 必垂直直線 $L$。
 
-<svg viewBox="0 0 280 180" xmlns="http://www.w3.org/2000/svg" style="max-width: 280px; height: auto; display: block; margin: 12px 0;">
+<svg viewBox="0 0 300 195" xmlns="http://www.w3.org/2000/svg" style="max-width: 300px; height: auto; display: block; margin: 12px 0;">
   <!-- 平面 E -->
-  <polygon points="30,145 100,85 255,85 185,145" fill="none" stroke="currentColor" stroke-width="1.5"/>
-  <text x="208" y="138" fill="currentColor" font-size="14" font-style="italic">E</text>
+  <polygon points="25,155 100,90 275,90 200,155" fill="none" stroke="currentColor" stroke-width="1.5"/>
+  <text x="224" y="146" fill="currentColor" font-size="14" font-style="italic">E</text>
   <!-- 直線 L -->
-  <line x1="65" y1="95" x2="145" y2="140" stroke="currentColor" stroke-width="1.6"/>
-  <text x="54" y="96" fill="currentColor" font-size="14" font-style="italic">L</text>
+  <line x1="72" y1="102" x2="162" y2="148" stroke="currentColor" stroke-width="1.6"/>
+  <text x="58" y="104" fill="currentColor" font-size="14" font-style="italic">L</text>
   <!-- 直線 M (過 A 垂直 E 於 H) -->
-  <line x1="175" y1="18" x2="175" y2="158" stroke="currentColor" stroke-width="1.6"/>
-  <text x="182" y="160" fill="currentColor" font-size="14" font-style="italic">M</text>
+  <line x1="195" y1="16" x2="195" y2="118" stroke="currentColor" stroke-width="1.6"/>
+  <line x1="195" y1="118" x2="195" y2="155" stroke="currentColor" stroke-width="1.4" stroke-dasharray="4 3" opacity="0.45"/>
+  <line x1="195" y1="155" x2="195" y2="178" stroke="currentColor" stroke-width="1.6"/>
+  <text x="204" y="176" fill="currentColor" font-size="14" font-style="italic">M</text>
   <!-- 點 A, H, B -->
-  <circle cx="175" cy="34" r="2.8" fill="currentColor"/>
-  <text x="183" y="38" fill="currentColor" font-size="14" font-style="italic">A</text>
-  <circle cx="175" cy="112" r="2.8" fill="currentColor"/>
-  <text x="183" y="116" fill="currentColor" font-size="14" font-style="italic">H</text>
-  <circle cx="110" cy="120" r="2.8" fill="currentColor"/>
-  <text x="95" y="128" fill="currentColor" font-size="14" font-style="italic">B</text>
+  <circle cx="195" cy="32" r="2.8" fill="currentColor"/>
+  <text x="204" y="36" fill="currentColor" font-size="14" font-style="italic">A</text>
+  <circle cx="195" cy="118" r="2.8" fill="currentColor"/>
+  <text x="204" y="122" fill="currentColor" font-size="14" font-style="italic">H</text>
+  <circle cx="117" cy="125" r="2.8" fill="currentColor"/>
+  <text x="96" y="142" fill="currentColor" font-size="14" font-style="italic">B</text>
   <!-- HB 與 AB -->
-  <line x1="175" y1="112" x2="110" y2="120" stroke="currentColor" stroke-width="1.5" stroke-dasharray="4 3"/>
-  <line x1="175" y1="34" x2="110" y2="120" stroke="#2563eb" stroke-width="1.8"/>
+  <line x1="195" y1="118" x2="117" y2="125" stroke="currentColor" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <line x1="195" y1="32" x2="117" y2="125" stroke="#3b82f6" stroke-width="1.8"/>
   <!-- 直角符號 at H (M ⊥ HB) -->
-  <polyline points="164,113 164,102 175,101" fill="none" stroke="currentColor" stroke-width="1.2"/>
+  <polyline points="195,108 185,109 185,119" fill="none" stroke="currentColor" stroke-width="1.2"/>
   <!-- 直角符號 at B (HB ⊥ L) -->
-  <polyline points="120,119 114,128 104,125" fill="none" stroke="currentColor" stroke-width="1.2"/>
+  <polyline points="127,124 136,129 126,130" fill="none" stroke="currentColor" stroke-width="1.2"/>
   <!-- 直角符號 at B (AB ⊥ L) -->
-  <polyline points="116,112 108,107 102,115" fill="none" stroke="#2563eb" stroke-width="1.3"/>
+  <polyline points="124,117 114,112 107,120" fill="none" stroke="#3b82f6" stroke-width="1.3"/>
 </svg>
 
 ===
@@ -146,31 +148,31 @@ $$
 \begin{bmatrix} \cos\theta & \sin\theta \\ \sin\theta & -\cos\theta \end{bmatrix}
 $$
 
-<svg viewBox="0 0 260 190" xmlns="http://www.w3.org/2000/svg" style="max-width: 260px; height: auto; display: block; margin: 12px 0;">
-  <!-- 坐標軸 -->
-  <line x1="20" y1="130" x2="240" y2="130" stroke="currentColor" stroke-width="1.4"/>
-  <polygon points="240,130 232,126 232,134" fill="currentColor"/>
-  <text x="242" y="135" fill="currentColor" font-size="13" font-style="italic">x</text>
-  <line x1="90" y1="180" x2="90" y2="15" stroke="currentColor" stroke-width="1.4"/>
-  <polygon points="90,15 86,23 94,23" fill="currentColor"/>
-  <text x="76" y="22" fill="currentColor" font-size="13" font-style="italic">y</text>
-  <!-- 對稱軸 L -->
-  <line x1="45" y1="175" x2="215" y2="35" stroke="#2563eb" stroke-width="1.7"/>
-  <text x="155" y="28" fill="#2563eb" font-size="12">L: y = (tan θ/2)x</text>
-  <!-- 夾角 θ/2 弧線 -->
-  <path d="M 122,130 A 32,32 0 0,0 115,110" fill="none" stroke="currentColor" stroke-width="1.2"/>
-  <text x="125" y="122" fill="currentColor" font-size="11">θ/2</text>
-  <!-- P 與 P' -->
-  <circle cx="145" cy="48" r="3" fill="currentColor"/>
-  <text x="112" y="44" fill="currentColor" font-size="12">P(x₀, y₀)</text>
-  <circle cx="201" cy="116" r="3" fill="currentColor"/>
-  <text x="206" y="114" fill="currentColor" font-size="12">P'(x₀', y₀')</text>
+<svg viewBox="0 0 285 195" xmlns="http://www.w3.org/2000/svg" style="max-width: 285px; height: auto; display: block; margin: 12px 0;">
+  <!-- 坐標軸（交於原點 O(85,135)） -->
+  <line x1="20" y1="135" x2="262" y2="135" stroke="currentColor" stroke-width="1.4"/>
+  <polygon points="262,135 254,131 254,139" fill="currentColor"/>
+  <text x="266" y="140" fill="currentColor" font-size="13" font-style="italic">x</text>
+  <line x1="85" y1="182" x2="85" y2="15" stroke="currentColor" stroke-width="1.4"/>
+  <polygon points="85,15 81,23 89,23" fill="currentColor"/>
+  <text x="70" y="22" fill="currentColor" font-size="13" font-style="italic">y</text>
+  <!-- 對稱軸 L（精確通過原點 O(85,135)） -->
+  <line x1="40.5" y1="167.3" x2="218.5" y2="38.0" stroke="#3b82f6" stroke-width="1.7"/>
+  <text x="168" y="27" fill="#3b82f6" font-size="12">L: y = (tan θ/2)x</text>
+  <!-- 夾角 θ/2 弧線（以 O(85,135) 為圓心） -->
+  <path d="M 119,135 A 34,34 0 0,0 112.5,115" fill="none" stroke="currentColor" stroke-width="1.2"/>
+  <text x="123" y="127" fill="currentColor" font-size="11">θ/2</text>
+  <!-- P 與 P'（對 L 精確對稱，中點 M(165.9,76.2)） -->
+  <circle cx="142.4" cy="43.8" r="3" fill="currentColor"/>
+  <text x="135" y="42" text-anchor="end" fill="currentColor" font-size="12">P(x₀, y₀)</text>
+  <circle cx="189.4" cy="108.6" r="3" fill="currentColor"/>
+  <text x="197" y="113" text-anchor="start" fill="currentColor" font-size="12">P'(x₀', y₀')</text>
   <!-- 連線 PP' -->
-  <line x1="145" y1="48" x2="201" y2="116" stroke="currentColor" stroke-width="1.3" stroke-dasharray="4 3"/>
+  <line x1="142.4" y1="43.8" x2="189.4" y2="108.6" stroke="currentColor" stroke-width="1.3" stroke-dasharray="4 3"/>
   <!-- 垂直符號與等距記號 -->
-  <polyline points="168,75 176,68 182,76" fill="none" stroke="currentColor" stroke-width="1.1"/>
-  <line x1="154" y1="67" x2="162" y2="61" stroke="currentColor" stroke-width="1.2"/>
-  <line x1="184" y1="103" x2="192" y2="97" stroke="currentColor" stroke-width="1.2"/>
+  <polyline points="173.2,70.9 178.5,78.2 171.2,83.5" fill="none" stroke="currentColor" stroke-width="1.1"/>
+  <line x1="150.5" y1="62.6" x2="157.8" y2="57.4" stroke="currentColor" stroke-width="1.2"/>
+  <line x1="174.0" y1="95.0" x2="181.3" y2="89.8" stroke="currentColor" stroke-width="1.2"/>
 </svg>
 
 1. 留意 $\tan\left(\frac{\theta}{2}\right)$ 是否為特別值，亦即 $\theta$ 是否為特別角；若不是，則利用：
