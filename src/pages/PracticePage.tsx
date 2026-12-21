@@ -132,6 +132,7 @@ const TIMER_PACE_META: Array<{ key: TimerPace; label: string; desc: string }> = 
   { key: 'sprint', label: '衝刺（高壓）', desc: '★1: 1.5分 · ★2: 2.5分 · ★3: 3.5分 · ★4: 5分 · ★5: 7分' },
 ];
 
+  const [selectedDifficulties, setSelectedDifficulties] = useState<number[]>([]);
   const [includeVariants, setIncludeVariants] = useState<boolean>(true);
   const [timerMode, setTimerMode] = useState<'none' | 'dynamic' | 'fixed'>('none');
   const [timerPace, setTimerPace] = useState<TimerPace>('standard');
@@ -314,6 +315,9 @@ const TIMER_PACE_META: Array<{ key: TimerPace; label: string; desc: string }> = 
       if (isChoice && !selectedTypeGroups.includes('choice')) return false;
       if (isFill && !selectedTypeGroups.includes('fill')) return false;
       if (isCalc && !selectedTypeGroups.includes('calc')) return false;
+      if (selectedDifficulties.length > 0 && !selectedDifficulties.includes(item.difficulty)) {
+        return false;
+      }
 
       const st = progress[item.id];
       if (statusPool === 'unseen' && st && (st.mastered || st.wrong || st.bookmarked)) return false;
@@ -323,7 +327,15 @@ const TIMER_PACE_META: Array<{ key: TimerPace; label: string; desc: string }> = 
 
       return true;
     });
-  }, [indexData, selectedVolumes, selectedChapters, selectedTypeGroups, statusPool, progress]);
+  }, [
+    indexData,
+    selectedVolumes,
+    selectedChapters,
+    selectedTypeGroups,
+    selectedDifficulties,
+    statusPool,
+    progress,
+  ]);
 
   // Exact unique candidate slots: each original + variant A + variant B counts as 1 distinct item
   const candidatePool = useMemo(() => {
@@ -399,6 +411,12 @@ const TIMER_PACE_META: Array<{ key: TimerPace; label: string; desc: string }> = 
   const toggleTypeGroup = (tg: TypeGroup) => {
     setSelectedTypeGroups((prev) =>
       prev.includes(tg) ? prev.filter((x) => x !== tg) : [...prev, tg]
+    );
+  };
+
+  const toggleDifficulty = (d: number) => {
+    setSelectedDifficulties((prev) =>
+      prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d].sort((a, b) => a - b)
     );
   };
 
@@ -1048,7 +1066,14 @@ const TIMER_PACE_META: Array<{ key: TimerPace; label: string; desc: string }> = 
 
                   {/* Stem & Options */}
                   <div className="p-5 sm:p-6 space-y-4">
-                    <MathContent content={sec.stem} className="text-base" />
+                    {!isGraded && (
+                      <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-subtle)]/55 text-[11px] font-serif-tc text-[var(--text-muted)] select-none">
+                        <span>測驗中 · 未交卷（請獨立作答，交卷後方可對答與檢討）</span>
+                      </div>
+                    )}
+                    <div className={!isGraded ? 'select-none' : ''}>
+                      <MathContent content={sec.stem} className="text-base" />
+                    </div>
 
                     {/* Choice Options */}
                     {isChoice && sec.options && (
@@ -1651,6 +1676,49 @@ const TIMER_PACE_META: Array<{ key: TimerPace; label: string; desc: string }> = 
                     key={key}
                     type="button"
                     onClick={() => toggleTypeGroup(key)}
+                    className={`px-3.5 py-1.5 rounded-sm text-xs sm:text-sm font-serif-tc border transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[var(--mineral-blue)] text-[#faf7f0] border-[var(--mineral-blue)]'
+                        : 'border-[var(--border-ink)] text-[var(--text-muted)] hover:text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Difficulty Filter */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <label className="block text-sm font-serif-tc font-semibold">
+                難度篩選（未選代表全難度，可複選）
+              </label>
+              {selectedDifficulties.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedDifficulties([])}
+                  className="text-xs font-serif-tc text-[var(--seal-red)] hover:underline cursor-pointer"
+                >
+                  清除難度篩選
+                </button>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {[
+                { d: 1, label: '★1 基礎' },
+                { d: 2, label: '★2 中偏易' },
+                { d: 3, label: '★3 中偏難' },
+                { d: 4, label: '★4 進階' },
+                { d: 5, label: '★5 壓軸' },
+              ].map(({ d, label }) => {
+                const active = selectedDifficulties.includes(d);
+                return (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => toggleDifficulty(d)}
                     className={`px-3.5 py-1.5 rounded-sm text-xs sm:text-sm font-serif-tc border transition-colors cursor-pointer ${
                       active
                         ? 'bg-[var(--mineral-blue)] text-[#faf7f0] border-[var(--mineral-blue)]'
