@@ -366,3 +366,79 @@ export async function signHallOfFame(
     return { ok: false, error: '網路連線失敗，請稍後再試。' };
   }
 }
+
+export interface ScoreLeaderboardEntry {
+  rank: number;
+  name: string;
+  score: number;
+  rankTitle: string;
+  solvedCount: number;
+  accuracyPct: number;
+  updatedAt: number;
+}
+
+export async function fetchScoreLeaderboard(): Promise<{
+  entries: ScoreLeaderboardEntry[];
+  total: number;
+  available: boolean;
+}> {
+  try {
+    const res = await fetch('/api/leaderboard', { cache: 'no-store' });
+    if (!res.ok) return { entries: [], total: 0, available: false };
+    const data = (await res.json()) as {
+      entries?: ScoreLeaderboardEntry[];
+      total?: number;
+      available?: boolean;
+    };
+    return {
+      entries: Array.isArray(data.entries) ? data.entries : [],
+      total: Number(data.total ?? 0),
+      available: Boolean(data.available),
+    };
+  } catch {
+    return { entries: [], total: 0, available: false };
+  }
+}
+
+export async function submitScoreLeaderboard(payload: {
+  clientToken: string;
+  name?: string;
+  totalAttempts: number;
+  score: number;
+  rankTitle: string;
+  solvedCount: number;
+  accuracyPct: number;
+}): Promise<{
+  ok: boolean;
+  registered?: boolean;
+  updated?: boolean;
+  error?: string;
+  entry?: ScoreLeaderboardEntry;
+  entries?: ScoreLeaderboardEntry[];
+}> {
+  try {
+    const res = await fetch('/api/leaderboard', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = (await res.json()) as {
+      ok?: boolean;
+      registered?: boolean;
+      updated?: boolean;
+      error?: string;
+      entry?: ScoreLeaderboardEntry;
+      entries?: ScoreLeaderboardEntry[];
+    };
+    return {
+      ok: Boolean(data.ok),
+      registered: data.registered,
+      updated: data.updated,
+      error: data.error,
+      entry: data.entry,
+      entries: data.entries,
+    };
+  } catch {
+    return { ok: false, error: '網路連線失敗，請稍後再試。' };
+  }
+}

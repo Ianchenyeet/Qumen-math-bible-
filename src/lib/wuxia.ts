@@ -34,6 +34,95 @@ export function getWuxiaRank(masteredCount: number): WuxiaRank {
   };
 }
 
+export interface CultivationItemRecord {
+  difficulty: number;
+  firstTryRatio: number;
+  everWrong: boolean;
+  corrected: boolean;
+}
+
+export interface CultivationData {
+  totalAttempts: number;
+  totalCorrectWeighted: number;
+  items: Record<string, CultivationItemRecord>;
+}
+
+export interface CultivationSummary {
+  score: number;
+  baseScore: number;
+  correctionScore: number;
+  smoothAccuracy: number;
+  multiplier: number;
+  rawAccuracyPct: number;
+  totalAttempts: number;
+  solvedUniqueCount: number;
+  rank: WuxiaRank;
+}
+
+const SCORE_RANK_TIERS: Array<{ min: number; title: string; quote: string }> = [
+  { min: 0, title: '初入江湖', quote: '千里之行，始於足下，且從第一題練起。' },
+  { min: 15, title: '略懂皮毛', quote: '招式初成，基本功正夯實。' },
+  { min: 50, title: '登堂入室', quote: '內力漸生，漸窺瞿門心法門徑。' },
+  { min: 120, title: '融會貫通', quote: '打通任督二脈，題型變化已難不倒你。' },
+  { min: 250, title: '爐火純青', quote: '重劍無鋒，大巧不工，出招沉穩凌厲。' },
+  { min: 450, title: '一代宗師', quote: '手中無筆，心中有圖，已臻化境。' },
+  { min: 750, title: '獨孤求敗', quote: '無招勝有招，數海縱橫罕逢敵手。' },
+  { min: 1200, title: '華山論劍 · 天下第一', quote: '九陰九陽合璧，瞿門秘笈盡入囊中！' },
+];
+
+export function getWuxiaRankByScore(score: number): WuxiaRank {
+  const safe = Math.max(0, Math.round(score));
+  let idx = 0;
+  for (let i = 0; i < SCORE_RANK_TIERS.length; i++) {
+    if (safe >= SCORE_RANK_TIERS[i].min) idx = i;
+  }
+  const cur = SCORE_RANK_TIERS[idx];
+  const next = SCORE_RANK_TIERS[idx + 1] ?? null;
+  return {
+    title: cur.title,
+    quote: cur.quote,
+    minMastered: cur.min,
+    nextThreshold: next ? next.min : null,
+    nextTitle: next ? next.title : null,
+  };
+}
+
+export function computeCultivationSummary(data: CultivationData): CultivationSummary {
+  let baseScore = 0;
+  let correctionScore = 0;
+  let solvedUniqueCount = 0;
+
+  for (const item of Object.values(data.items)) {
+    const diff = Math.max(1, Math.min(5, item.difficulty || 3));
+    const ratio = Math.max(0, Math.min(1, item.firstTryRatio || 0));
+    baseScore += ratio * diff;
+    if (item.everWrong && item.corrected && ratio < 1) {
+      correctionScore += (1 - ratio) * 0.6 * diff;
+    }
+    if (ratio > 0 || item.corrected) {
+      solvedUniqueCount += 1;
+    }
+  }
+
+  const smoothAccuracy = (data.totalCorrectWeighted + 2) / (data.totalAttempts + 4);
+  const multiplier = 0.4 + 0.8 * smoothAccuracy;
+  const score = data.totalAttempts > 0 ? Math.round((baseScore + correctionScore) * multiplier) : 0;
+  const rawAccuracyPct =
+    data.totalAttempts > 0 ? Math.round((data.totalCorrectWeighted / data.totalAttempts) * 100) : 0;
+
+  return {
+    score,
+    baseScore: Math.round(baseScore * 10) / 10,
+    correctionScore: Math.round(correctionScore * 10) / 10,
+    smoothAccuracy: Math.round(smoothAccuracy * 100) / 100,
+    multiplier: Math.round(multiplier * 100) / 100,
+    rawAccuracyPct,
+    totalAttempts: data.totalAttempts,
+    solvedUniqueCount,
+    rank: getWuxiaRankByScore(score),
+  };
+}
+
 export interface WuxiaScrollQuote {
   seal: string;
   style: string;

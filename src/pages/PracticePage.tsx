@@ -97,6 +97,8 @@ export function PracticePage() {
     examHistory,
     saveExam,
     deleteExam,
+    recordGradedAttempt,
+    recordCorrection,
   } = useApp();
   const [searchParams] = useSearchParams();
 
@@ -582,6 +584,12 @@ const TIMER_PACE_META: Array<{ key: TimerPace; label: string; desc: string }> = 
       const answeredCorrect = answeredItems.filter((it) => it.grade === 'correct').length;
       const answeredWrong = answeredItems.filter((it) => it.grade === 'wrong').length;
       void recordGlobalSolved(answeredCount, 'exam', answeredCorrect, answeredWrong);
+      for (const it of answeredItems) {
+        if (it.grade === 'ungraded') continue;
+        const diff = questionsMap.get(it.questionId)?.difficulty ?? 3;
+        const ratio = it.scoreRatio ?? (it.grade === 'correct' ? 1 : 0);
+        recordGradedAttempt(it.key, diff, ratio);
+      }
     }
     setReviewFilter('all');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1295,12 +1303,16 @@ const TIMER_PACE_META: Array<{ key: TimerPace; label: string; desc: string }> = 
 
                           <button
                             type="button"
-                            onClick={() =>
+                            onClick={() => {
+                              const willBeCorrected = !item.corrected;
                               updateExamItem(item.key, (cur) => ({
                                 ...cur,
-                                corrected: !cur.corrected,
-                              }))
-                            }
+                                corrected: willBeCorrected,
+                              }));
+                              if (willBeCorrected) {
+                                recordCorrection(item.key, q.difficulty);
+                              }
+                            }}
                             className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-sm border text-xs font-serif-tc cursor-pointer ${
                               item.corrected
                                 ? 'bg-[var(--mineral-blue)] text-[#faf7f0] border-[var(--mineral-blue)]'

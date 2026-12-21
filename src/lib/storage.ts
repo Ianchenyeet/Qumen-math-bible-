@@ -6,6 +6,7 @@ import type {
   Theme,
   UserProgressMap,
 } from '../types/question';
+import type { CultivationData } from './wuxia';
 
 const THEME_KEY = 'qumen_theme';
 const PROGRESS_KEY = 'qumen_progress_v1';
@@ -14,9 +15,83 @@ const EXAM_HISTORY_KEY = 'qumen_exam_history_v1';
 const BOSS_PROGRESS_KEY = 'qumen_boss_progress_v1';
 const BOSS_CLIENT_TOKEN_KEY = 'qumen_boss_client_token';
 const BOSS_SIGNATURE_KEY = 'qumen_boss_signature_v1';
+const CULTIVATION_KEY = 'qumen_cultivation_v1';
+const SCORE_LB_PROFILE_KEY = 'qumen_score_lb_profile_v1';
 const GOLD_THEME_KEY = 'qumen_gold_theme';
 const LOW_DATA_KEY = 'qumen_low_data';
 const MAX_EXAM_HISTORY = 30;
+
+export interface LeaderboardProfile {
+  clientToken: string;
+  name: string;
+  registeredAt: number;
+}
+
+export function emptyCultivationData(): CultivationData {
+  return { totalAttempts: 0, totalCorrectWeighted: 0, items: {} };
+}
+
+export function loadCultivation(): CultivationData {
+  try {
+    const raw = localStorage.getItem(CULTIVATION_KEY);
+    if (!raw) return emptyCultivationData();
+    const parsed = JSON.parse(raw);
+    if (
+      parsed &&
+      typeof parsed === 'object' &&
+      typeof parsed.totalAttempts === 'number' &&
+      typeof parsed.totalCorrectWeighted === 'number' &&
+      parsed.items &&
+      typeof parsed.items === 'object'
+    ) {
+      return parsed as CultivationData;
+    }
+  } catch {
+    // ignore
+  }
+  return emptyCultivationData();
+}
+
+export function saveCultivation(data: CultivationData): void {
+  try {
+    localStorage.setItem(CULTIVATION_KEY, JSON.stringify(data));
+  } catch {
+    // ignore
+  }
+}
+
+export function loadLeaderboardProfile(): LeaderboardProfile | null {
+  try {
+    const raw = localStorage.getItem(SCORE_LB_PROFILE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (
+      parsed &&
+      typeof parsed === 'object' &&
+      typeof parsed.clientToken === 'string' &&
+      typeof parsed.name === 'string' &&
+      typeof parsed.registeredAt === 'number'
+    ) {
+      return parsed as LeaderboardProfile;
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+export function saveLeaderboardProfile(profile: LeaderboardProfile | null): void {
+  try {
+    if (!profile) {
+      localStorage.removeItem(SCORE_LB_PROFILE_KEY);
+    } else {
+      localStorage.setItem(SCORE_LB_PROFILE_KEY, JSON.stringify(profile));
+      localStorage.setItem(BOSS_CLIENT_TOKEN_KEY, profile.clientToken);
+    }
+  } catch {
+    // ignore
+  }
+}
 
 export type BossProgressMap = Record<string, { solvedAt: number }>;
 
@@ -281,6 +356,8 @@ export interface ImportedBackup {
   examHistory: ExamRecord[];
   bossProgress: BossProgressMap;
   bossSignature: BossSignatureRecord | null;
+  cultivation: CultivationData | null;
+  leaderboardProfile: LeaderboardProfile | null;
 }
 
 export function validateImportedProgress(data: unknown): ImportedBackup | null {
@@ -377,12 +454,48 @@ export function validateImportedProgress(data: unknown): ImportedBackup | null {
     }
   }
 
+  let cleanedCultivation: CultivationData | null = null;
+  if (obj.cultivation && typeof obj.cultivation === 'object' && !Array.isArray(obj.cultivation)) {
+    const c = obj.cultivation as Record<string, unknown>;
+    if (
+      typeof c.totalAttempts === 'number' &&
+      typeof c.totalCorrectWeighted === 'number' &&
+      c.items &&
+      typeof c.items === 'object' &&
+      !Array.isArray(c.items)
+    ) {
+      cleanedCultivation = c as unknown as CultivationData;
+    }
+  }
+
+  let cleanedLbProfile: LeaderboardProfile | null = null;
+  if (
+    obj.leaderboardProfile &&
+    typeof obj.leaderboardProfile === 'object' &&
+    !Array.isArray(obj.leaderboardProfile)
+  ) {
+    const p = obj.leaderboardProfile as Record<string, unknown>;
+    if (
+      typeof p.clientToken === 'string' &&
+      typeof p.name === 'string' &&
+      typeof p.registeredAt === 'number'
+    ) {
+      cleanedLbProfile = {
+        clientToken: p.clientToken,
+        name: p.name,
+        registeredAt: p.registeredAt,
+      };
+    }
+  }
+
   return {
     progress: cleaned,
     notesProgress: cleanedNotes,
     examHistory: cleanedExams,
     bossProgress: cleanedBoss,
     bossSignature: cleanedSig,
+    cultivation: cleanedCultivation,
+    leaderboardProfile: cleanedLbProfile,
   };
 }
 
@@ -391,17 +504,21 @@ export function exportProgressJson(
   notesProgress: NotesProgressMap = {},
   examHistory: ExamRecord[] = [],
   bossProgress: BossProgressMap = {},
-  bossSignature: BossSignatureRecord | null = null
+  bossSignature: BossSignatureRecord | null = null,
+  cultivation: CultivationData | null = null,
+  leaderboardProfile: LeaderboardProfile | null = null
 ): void {
   const payload = {
     app: 'qumen-math',
-    version: 5,
+    version: 6,
     exportedAt: new Date().toISOString(),
     progress,
     notesProgress,
     examHistory,
     bossProgress,
     ...(bossSignature ? { bossSignature } : {}),
+    ...(cultivation ? { cultivation } : {}),
+    ...(leaderboardProfile ? { leaderboardProfile } : {}),
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);

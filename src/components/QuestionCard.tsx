@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { recordGlobalSolved } from '../lib/dataLoader';
-import { getFillSpec, gradeFillBlanks } from '../lib/grading';
+import { getFillSpec, gradeFillBlanks, gradeMultiChoiceGsat } from '../lib/grading';
 import { pickWuxiaPraise } from '../lib/wuxia';
 import type { Question, QuestionSection } from '../types/question';
 import { FillBlankInput } from './FillBlankInput';
@@ -43,7 +43,7 @@ export function QuestionCard({
   initialVersion = 'original',
   onAttempted,
 }: QuestionCardProps) {
-  const { indexData, progress, toggleQuestionFlag } = useApp();
+  const { indexData, progress, toggleQuestionFlag, recordGradedAttempt } = useApp();
   const status = progress[question.id] ?? {};
   const hasChapterNotes = Boolean(indexData?.noteChapters?.includes(question.chapter));
 
@@ -155,6 +155,17 @@ export function QuestionCard({
     const isCorrect =
       correctSet.size === selectedSet.size &&
       [...correctSet].every((c) => selectedSet.has(c));
+    const scoreRatio =
+      currentSection.interactiveMode === 'multi'
+        ? gradeMultiChoiceGsat(
+            selectedOptions,
+            currentSection.correctOptions ?? [],
+            currentSection.options?.length ?? 5
+          ).scoreRatio
+        : isCorrect
+          ? 1
+          : 0;
+    recordGradedAttempt(`${question.id}#${activeVersion}`, question.difficulty, scoreRatio);
     void recordGlobalSolved(1, 'single', isCorrect ? 1 : 0, isCorrect ? 0 : 1);
     onAttempted?.(isCorrect);
   };
@@ -182,6 +193,11 @@ export function QuestionCard({
     if (fillValues.every((v) => !v.trim())) return;
     setSubmitted(true);
     const res = gradeFillBlanks(fillValues, currentFillSpec.fillBlanks);
+    recordGradedAttempt(
+      `${question.id}#${activeVersion}`,
+      question.difficulty,
+      res.isAllCorrect ? 1 : 0
+    );
     void recordGlobalSolved(1, 'single', res.isAllCorrect ? 1 : 0, res.isAllCorrect ? 0 : 1);
     onAttempted?.(res.isAllCorrect);
   };

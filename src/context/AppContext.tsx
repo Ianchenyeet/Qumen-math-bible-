@@ -1,26 +1,37 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { fetchIndex, fetchIndexFirst, hasFullIndexCache } from '../lib/dataLoader';
 import {
   applyGoldTheme,
   applyLowDataMode,
   applyTheme,
+  emptyCultivationData,
   getSavedGoldTheme,
   getSavedLowDataMode,
   getSavedTheme,
   hasExplicitLowDataPreference,
   loadBossProgress,
   loadBossSignature,
+  loadCultivation,
   loadExamHistory,
+  loadLeaderboardProfile,
   loadNotesProgress,
   loadProgress,
   saveBossProgress,
   saveBossSignature,
+  saveCultivation,
   saveExamHistory,
+  saveLeaderboardProfile,
   saveNotesProgress,
   saveProgress,
   type BossProgressMap,
   type BossSignatureRecord,
+  type LeaderboardProfile,
 } from '../lib/storage';
+import {
+  computeCultivationSummary,
+  type CultivationData,
+  type CultivationSummary,
+} from '../lib/wuxia';
 import type {
   ExamRecord,
   IndexData,
@@ -47,6 +58,12 @@ interface AppContextValue {
   bossProgress: BossProgressMap;
   bossSignature: BossSignatureRecord | null;
   recordBossSignature: (sig: BossSignatureRecord) => void;
+  cultivation: CultivationData;
+  cultivationSummary: CultivationSummary;
+  recordGradedAttempt: (itemKey: string, difficulty: number, scoreRatio: number) => void;
+  recordCorrection: (itemKey: string, difficulty: number) => void;
+  leaderboardProfile: LeaderboardProfile | null;
+  saveLeaderboardProfileRecord: (profile: LeaderboardProfile) => void;
   allBossesCleared: boolean;
   goldTheme: boolean;
   toggleGoldTheme: () => void;
@@ -60,14 +77,18 @@ interface AppContextValue {
     nextNotes?: NotesProgressMap,
     nextExams?: ExamRecord[],
     nextBoss?: BossProgressMap,
-    nextSig?: BossSignatureRecord | null
+    nextSig?: BossSignatureRecord | null,
+    nextCultivation?: CultivationData | null,
+    nextLbProfile?: LeaderboardProfile | null
   ) => void;
   mergeProgress: (
     incoming: UserProgressMap,
     incomingNotes?: NotesProgressMap,
     incomingExams?: ExamRecord[],
     incomingBoss?: BossProgressMap,
-    incomingSig?: BossSignatureRecord | null
+    incomingSig?: BossSignatureRecord | null,
+    incomingCultivation?: CultivationData | null,
+    incomingLbProfile?: LeaderboardProfile | null
   ) => void;
   clearProgress: () => void;
 }
@@ -90,6 +111,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [bossSignature, setBossSignature] = useState<BossSignatureRecord | null>(() =>
     loadBossSignature()
   );
+  const [cultivation, setCultivation] = useState<CultivationData>(() => loadCultivation());
+  const [leaderboardProfile, setLeaderboardProfile] = useState<LeaderboardProfile | null>(() =>
+    loadLeaderboardProfile()
+  );
+  const cultivationSummary = useMemo(() => computeCultivationSummary(cultivation), [cultivation]);
   const [goldTheme, setGoldTheme] = useState<boolean>(() => getSavedGoldTheme());
   const allBossesCleared = Object.keys(bossProgress).length >= 5;
 
@@ -278,13 +304,69 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setBossSignature(sig);
   }, []);
 
+  const saveLeaderboardProfileRecord = useCallback((profile: LeaderboardProfile) => {
+    saveLeaderboardProfile(profile);
+    setLeaderboardProfile(profile);
+  }, []);
+
+  const recordGradedAttempt = useCallback(
+    (itemKey: string, difficulty: number, scoreRatio: number) => {
+      const safeDiff = Math.max(1, Math.min(5, Math.round(difficulty || 3)));
+      const safeRatio = Math.max(0, Math.min(1, scoreRatio));
+      setCultivation((prev) => {
+        const existing = prev.items[itemKey];
+        const nextItem = existing
+          ? {
+              difficulty: safeDiff,
+              firstTryRatio: existing.firstTryRatio,
+              everWrong: existing.everWrong || safeRatio < 1,
+              corrected: existing.corrected || (existing.everWrong && safeRatio >= 1),
+            }
+          : {
+              difficulty: safeDiff,
+              firstTryRatio: safeRatio,
+              everWrong: safeRatio < 1,
+              corrected: false,
+            };
+        const next: CultivationData = {
+          totalAttempts: prev.totalAttempts + 1,
+          totalCorrectWeighted: prev.totalCorrectWeighted + safeRatio,
+          items: { ...prev.items, [itemKey]: nextItem },
+        };
+        saveCultivation(next);
+        return next;
+      });
+    },
+    []
+  );
+
+  const recordCorrection = useCallback((itemKey: string, difficulty: number) => {
+    const safeDiff = Math.max(1, Math.min(5, Math.round(difficulty || 3)));
+    setCultivation((prev) => {
+      const existing = prev.items[itemKey];
+      if (existing && existing.corrected) return prev;
+      if (existing && existing.firstTryRatio >= 1) return prev;
+      const nextItem = existing
+        ? { ...existing, everWrong: true, corrected: true }
+        : { difficulty: safeDiff, firstTryRatio: 0, everWrong: true, corrected: true };
+      const next: CultivationData = {
+        ...prev,
+        items: { ...prev.items, [itemKey]: nextItem },
+      };
+      saveCultivation(next);
+      return next;
+    });
+  }, []);
+
   const replaceProgress = useCallback(
     (
       next: UserProgressMap,
       nextNotes: NotesProgressMap = {},
       nextExams: ExamRecord[] = [],
       nextBoss: BossProgressMap = {},
-      nextSig: BossSignatureRecord | null = null
+      nextSig: BossSignatureRecord | null = null,
+      nextCultivation: CultivationData | null = null,
+      nextLbProfile: LeaderboardProfile | null = null
     ) => {
       saveProgress(next);
       setProgress(next);
@@ -296,6 +378,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setBossProgress(nextBoss);
       saveBossSignature(nextSig);
       setBossSignature(nextSig);
+      const cult = nextCultivation ?? emptyCultivationData();
+      saveCultivation(cult);
+      setCultivation(cult);
+      saveLeaderboardProfile(nextLbProfile);
+      setLeaderboardProfile(nextLbProfile);
     },
     []
   );
@@ -306,7 +393,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       incomingNotes: NotesProgressMap = {},
       incomingExams: ExamRecord[] = [],
       incomingBoss: BossProgressMap = {},
-      incomingSig: BossSignatureRecord | null = null
+      incomingSig: BossSignatureRecord | null = null,
+      incomingCultivation: CultivationData | null = null,
+      incomingLbProfile: LeaderboardProfile | null = null
     ) => {
       setProgress((prev) => {
         const merged: UserProgressMap = { ...prev };
@@ -367,6 +456,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
           return incomingSig;
         });
       }
+
+      if (incomingCultivation && incomingCultivation.totalAttempts > 0) {
+        setCultivation((prev) => {
+          if (prev.totalAttempts >= incomingCultivation.totalAttempts) return prev;
+          saveCultivation(incomingCultivation);
+          return incomingCultivation;
+        });
+      }
+
+      if (incomingLbProfile) {
+        setLeaderboardProfile((prev) => {
+          if (prev) return prev;
+          saveLeaderboardProfile(incomingLbProfile);
+          return incomingLbProfile;
+        });
+      }
     },
     []
   );
@@ -382,6 +487,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setBossProgress({});
     saveBossSignature(null);
     setBossSignature(null);
+    const emptyCult = emptyCultivationData();
+    saveCultivation(emptyCult);
+    setCultivation(emptyCult);
+    saveLeaderboardProfile(null);
+    setLeaderboardProfile(null);
     setGoldTheme(false);
     applyGoldTheme(false);
   }, []);
@@ -404,6 +514,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
         bossProgress,
         bossSignature,
         recordBossSignature,
+        cultivation,
+        cultivationSummary,
+        recordGradedAttempt,
+        recordCorrection,
+        leaderboardProfile,
+        saveLeaderboardProfileRecord,
         allBossesCleared,
         goldTheme,
         toggleGoldTheme,

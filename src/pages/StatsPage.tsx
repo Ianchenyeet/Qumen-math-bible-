@@ -9,6 +9,7 @@ import {
   Globe,
   Shuffle,
   Trash2,
+  Trophy,
   Upload,
   WifiOff,
 } from 'lucide-react';
@@ -18,10 +19,17 @@ import {
   downloadAllOfflineData,
   fetchGlobalStats,
   fetchNotes,
+  fetchScoreLeaderboard,
+  submitScoreLeaderboard,
   type GlobalStats,
+  type ScoreLeaderboardEntry,
 } from '../lib/dataLoader';
-import { exportProgressJson, validateImportedProgress } from '../lib/storage';
-import { getWuxiaRank, BOSS_SEALS } from '../lib/wuxia';
+import {
+  exportProgressJson,
+  getOrCreateBossClientToken,
+  validateImportedProgress,
+} from '../lib/storage';
+import { BOSS_SEALS } from '../lib/wuxia';
 import type { NoteItem } from '../types/question';
 import { SealStamp } from '../components/SealStamp';
 
@@ -33,6 +41,10 @@ export function StatsPage() {
     examHistory,
     bossProgress,
     bossSignature,
+    cultivation,
+    cultivationSummary,
+    leaderboardProfile,
+    saveLeaderboardProfileRecord,
     allBossesCleared,
     goldTheme,
     toggleGoldTheme,
@@ -51,16 +63,98 @@ export function StatsPage() {
   const offlineSupported = typeof window !== 'undefined' && 'caches' in window;
   const [globalStats, setGlobalStats] = useState<GlobalStats | null>(null);
   const [notesList, setNotesList] = useState<NoteItem[] | null>(null);
+  const [lbEntries, setLbEntries] = useState<ScoreLeaderboardEntry[] | null>(null);
+  const [lbAvailable, setLbAvailable] = useState(true);
+  const [lbNameInput, setLbNameInput] = useState(() => leaderboardProfile?.name ?? '');
+  const [lbSubmitting, setLbSubmitting] = useState(false);
+  const [lbNotice, setLbNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     fetchGlobalStats().then((st) => {
       if (!cancelled) setGlobalStats(st);
     });
+    fetchScoreLeaderboard().then((res) => {
+      if (cancelled) return;
+      setLbEntries(res.entries);
+      setLbAvailable(res.available);
+    });
     return () => {
       cancelled = true;
     };
   }, []);
+
+  // Auto-sync score in background if already registered on the leaderboard
+  useEffect(() => {
+    if (!leaderboardProfile || cultivation.totalAttempts < 1) return;
+    let cancelled = false;
+    submitScoreLeaderboard({
+      clientToken: leaderboardProfile.clientToken,
+      totalAttempts: cultivation.totalAttempts,
+      score: cultivationSummary.score,
+      rankTitle: cultivationSummary.rank.title,
+      solvedCount: cultivationSummary.solvedUniqueCount,
+      accuracyPct: cultivationSummary.rawAccuracyPct,
+    }).then((res) => {
+      if (!cancelled && res.ok && res.entries) {
+        setLbEntries(res.entries);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    leaderboardProfile,
+    cultivation.totalAttempts,
+    cultivationSummary.score,
+    cultivationSummary.rank.title,
+    cultivationSummary.solvedUniqueCount,
+    cultivationSummary.rawAccuracyPct,
+  ]);
+
+  const handleJoinLeaderboard = async () => {
+    if (leaderboardProfile || lbSubmitting || cultivation.totalAttempts < 1) return;
+    const trimmed = lbNameInput.trim();
+    if (!trimmed) {
+      setLbNotice({ type: 'err', text: '請先輸入您的姓名或江湖名號。' });
+      return;
+    }
+    if (
+      !window.confirm(
+        `確定要以「${trimmed}」登錄江湖修為排行榜嗎？每份本機紀錄限登錄一次，名號送出後不可更改（分數會隨日後答題自動更新）。`
+      )
+    ) {
+      return;
+    }
+    setLbSubmitting(true);
+    setLbNotice(null);
+    const token = getOrCreateBossClientToken();
+    const res = await submitScoreLeaderboard({
+      clientToken: token,
+      name: trimmed,
+      totalAttempts: cultivation.totalAttempts,
+      score: cultivationSummary.score,
+      rankTitle: cultivationSummary.rank.title,
+      solvedCount: cultivationSummary.solvedUniqueCount,
+      accuracyPct: cultivationSummary.rawAccuracyPct,
+    });
+    setLbSubmitting(false);
+
+    if (res.ok && res.entry) {
+      saveLeaderboardProfileRecord({
+        clientToken: token,
+        name: res.entry.name,
+        registeredAt: Date.now(),
+      });
+      if (res.entries) setLbEntries(res.entries);
+      setLbNotice({
+        type: 'ok',
+        text: `已成功登錄「${res.entry.name}」至江湖修為排行榜（目前第 ${res.entry.rank} 名）！`,
+      });
+    } else {
+      setLbNotice({ type: 'err', text: res.error ?? '登錄失敗，請稍後再試。' });
+    }
+  };
 
   useEffect(() => {
     if (!offlineSupported) return;
@@ -103,7 +197,7 @@ export function StatsPage() {
     return { total, mastered, wrong, bookmarked, unseen: Math.max(0, total - touched) };
   }, [indexData, progress]);
 
-  const wuxiaRank = useMemo(() => getWuxiaRank(summary.mastered), [summary.mastered]);
+  const wuxiaRank = cultivationSummary.rank;
 
   const notesSummary = useMemo(() => {
     const total = indexData?.stats.noteCount ?? 64;
@@ -180,7 +274,9 @@ export function StatsPage() {
           valid.notesProgress,
           valid.examHistory,
           valid.bossProgress,
-          valid.bossSignature
+          valid.bossSignature,
+          valid.cultivation,
+          valid.leaderboardProfile
         );
         setNotice({
           type: 'ok',
@@ -254,7 +350,7 @@ export function StatsPage() {
         </div>
       </div>
 
-      {/* Wuxia Realm Rank */}
+      {/* Wuxia Realm Rank (Objective Cultivation Score) */}
       <div className="classical-frame rounded-md p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 border-l-[3px] border-l-[var(--seal-red)]">
         <div className="flex items-center gap-3 min-w-0">
           <SealStamp text="修為" size="md" variant="solid" />
@@ -264,25 +360,149 @@ export function StatsPage() {
               <span className="font-serif-tc font-bold text-base sm:text-lg text-[var(--seal-red)]">
                 {wuxiaRank.title}
               </span>
+              <span className="text-xs font-mono font-bold px-2 py-0.5 rounded-sm border border-[var(--seal-red)]/40 bg-[var(--seal-red)]/10 text-[var(--seal-red)] tabular-nums">
+                {cultivationSummary.score} 分
+              </span>
             </div>
             <p className="text-xs font-serif-tc text-[var(--text-muted)]">
               「{wuxiaRank.quote}」
+            </p>
+            <p className="text-[11px] font-mono text-[var(--text-muted)]/90">
+              僅計系統自動判題：基礎 {cultivationSummary.baseScore} · 訂正 {cultivationSummary.correctionScore} · 倍率 ×{cultivationSummary.multiplier}（實測正確率 {cultivationSummary.rawAccuracyPct}%）
             </p>
           </div>
         </div>
         <div className="text-xs font-serif-tc text-[var(--text-muted)] shrink-0">
           {wuxiaRank.nextThreshold !== null && wuxiaRank.nextTitle ? (
             <span>
-              再熟練{' '}
+              再得{' '}
               <strong className="text-[var(--text-ink)] tabular-nums">
-                {wuxiaRank.nextThreshold - summary.mastered}
+                {Math.max(1, wuxiaRank.nextThreshold - cultivationSummary.score)}
               </strong>{' '}
-              題晉升「{wuxiaRank.nextTitle}」
+              分晉升「{wuxiaRank.nextTitle}」
             </span>
           ) : (
             <span className="text-[var(--gold-ochre)] font-semibold">已登峰造極</span>
           )}
         </div>
+      </div>
+
+      {/* Public General Score Leaderboard */}
+      <div className="classical-frame rounded-md p-5 space-y-3 border-l-[3px] border-l-[var(--gold-ochre)]">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-ink)] pb-2.5">
+          <div className="flex items-center gap-2">
+            <Trophy className="w-4 h-4 text-[var(--gold-ochre)]" />
+            <h2 className="text-base font-serif-tc font-bold text-[var(--gold-ochre)]">
+              江湖修為排行榜（公開）
+            </h2>
+          </div>
+          <span className="text-[11px] font-serif-tc text-[var(--text-muted)]">
+            依修為積分排名 · 至少完成 1 題自動判題可上榜 · 每份本機紀錄限登錄一次
+          </span>
+        </div>
+
+        {!leaderboardProfile ? (
+          cultivation.totalAttempts < 1 ? (
+            <p className="text-xs font-serif-tc text-[var(--text-muted)]">
+              完成至少 <strong className="text-[var(--text-ink)]">1 題</strong> 系統自動判題作答（單題核對或模擬考卷交卷）後，即可題名登錄排行榜！
+            </p>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2.5">
+              <input
+                type="text"
+                maxLength={24}
+                value={lbNameInput}
+                onChange={(e) => setLbNameInput(e.target.value)}
+                placeholder="輸入姓名或江湖名號"
+                className="px-3 py-1.5 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-subtle)]/50 text-sm text-[var(--text-ink)] focus:outline-none focus:border-[var(--gold-ochre)]"
+              />
+              <button
+                type="button"
+                disabled={lbSubmitting}
+                onClick={handleJoinLeaderboard}
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-sm bg-[var(--gold-ochre)] hover:opacity-90 disabled:opacity-50 text-[#15130f] text-xs font-serif-tc font-semibold cursor-pointer"
+              >
+                <Trophy className="w-3.5 h-3.5" />
+                <span>{lbSubmitting ? '登錄中⋯' : '登錄修為排行榜（限一次）'}</span>
+              </button>
+            </div>
+          )
+        ) : (
+          <div className="text-xs font-serif-tc text-[var(--gold-ochre)]">
+            已以「<strong>{leaderboardProfile.name}</strong>」登錄（分數與稱號會隨您的最新答題自動同步更新）。
+          </div>
+        )}
+
+        {lbNotice && (
+          <div
+            className={`text-xs px-3 py-2 rounded-sm border font-serif-tc ${
+              lbNotice.type === 'ok'
+                ? 'border-[var(--jade-green)]/40 bg-[var(--jade-green)]/10 text-[var(--jade-green)]'
+                : 'border-[var(--seal-red)]/40 bg-[var(--seal-red)]/10 text-[var(--seal-red)]'
+            }`}
+          >
+            {lbNotice.text}
+          </div>
+        )}
+
+        {lbEntries === null ? (
+          <p className="text-xs font-serif-tc text-[var(--text-muted)]">排行榜載入中⋯</p>
+        ) : !lbAvailable ? (
+          <p className="text-xs font-serif-tc text-[var(--text-muted)]">
+            目前暫時無法連線至排行榜。
+          </p>
+        ) : lbEntries.length === 0 ? (
+          <p className="text-xs font-serif-tc text-[var(--text-muted)]">
+            目前尚無豪俠上榜，完成一題後搶下第一名吧！
+          </p>
+        ) : (
+          <div className="divide-y divide-[var(--border-ink)]/50">
+            {lbEntries.map((entry) => {
+              const isMe = leaderboardProfile && entry.name === leaderboardProfile.name;
+              return (
+                <div
+                  key={`${entry.rank}-${entry.name}`}
+                  className={`py-2.5 px-2 flex flex-wrap items-center justify-between gap-2 text-sm ${
+                    isMe ? 'bg-[var(--gold-ochre)]/12 rounded-sm' : ''
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center gap-2 min-w-0">
+                    <span
+                      className={`w-12 text-xs font-mono font-bold shrink-0 ${
+                        entry.rank === 1
+                          ? 'text-[var(--gold-ochre)]'
+                          : entry.rank <= 3
+                            ? 'text-[var(--seal-red)]'
+                            : 'text-[var(--text-muted)]'
+                      }`}
+                    >
+                      第 {entry.rank} 名
+                    </span>
+                    <span className="font-serif-tc font-semibold text-[var(--text-ink)]">
+                      {entry.name}
+                    </span>
+                    <span className="text-[11px] font-serif-tc px-1.5 py-0.5 rounded-sm border border-[var(--seal-red)]/40 bg-[var(--seal-red)]/10 text-[var(--seal-red)] shrink-0">
+                      {entry.rankTitle}
+                    </span>
+                    {isMe && (
+                      <span className="text-[11px] text-[var(--gold-ochre)] font-serif-tc">
+                        （您）
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-3 text-xs font-mono tabular-nums shrink-0">
+                    <span className="text-[var(--text-muted)]">
+                      正確率 {entry.accuracyPct}%
+                    </span>
+                    <span className="font-bold text-[var(--gold-ochre)]">
+                      {entry.score.toLocaleString('zh-TW')} 分
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Top Cards */}
@@ -472,7 +692,15 @@ export function StatsPage() {
           <button
             type="button"
             onClick={() =>
-              exportProgressJson(progress, notesProgress, examHistory, bossProgress, bossSignature)
+              exportProgressJson(
+                progress,
+                notesProgress,
+                examHistory,
+                bossProgress,
+                bossSignature,
+                cultivation,
+                leaderboardProfile
+              )
             }
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-sm bg-[var(--mineral-blue)] hover:opacity-90 text-[#faf7f0] text-sm font-serif-tc cursor-pointer"
           >
