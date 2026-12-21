@@ -201,11 +201,11 @@ export function SpeedRunPage() {
     <div className="max-w-3xl mx-auto space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
-          to="/stats"
+          to="/rewards"
           className="inline-flex items-center gap-1.5 text-xs font-serif-tc text-[var(--text-muted)] hover:text-[var(--text-ink)]"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
-          <span>返回學習統計</span>
+          <span>返回功名錄</span>
         </Link>
         {phase === 'running' && (
           <div className="flex items-center gap-3 text-xs font-mono tabular-nums">
@@ -279,10 +279,10 @@ export function SpeedRunPage() {
               <span>再戰一局</span>
             </button>
             <Link
-              to="/stats"
+              to="/rewards"
               className="px-5 py-2 rounded-sm border border-[var(--border-ink)] text-sm font-serif-tc"
             >
-              查看成就與戰報
+              返回功名錄
             </Link>
           </div>
         </div>

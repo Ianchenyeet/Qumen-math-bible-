@@ -26,6 +26,9 @@ const BossChallengePage = lazy(() =>
 const SpeedRunPage = lazy(() =>
   import('./pages/SpeedRunPage').then((m) => ({ default: m.SpeedRunPage }))
 );
+const RewardsPage = lazy(() =>
+  import('./pages/RewardsPage').then((m) => ({ default: m.RewardsPage }))
+);
 
 export function App() {
   return (
@@ -42,6 +45,7 @@ export function App() {
               <Route path="/api-docs" element={<ApiDocsPage />} />
               <Route path="/secret/huashan" element={<BossChallengePage />} />
               <Route path="/speed-run" element={<SpeedRunPage />} />
+              <Route path="/rewards" element={<RewardsPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </Suspense>

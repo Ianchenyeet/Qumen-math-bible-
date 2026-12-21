@@ -1,6 +1,6 @@
 import { useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import { BarChart3, BookOpen, HelpCircle, Moon, ScrollText, Shuffle, Sun, X, Zap } from 'lucide-react';
+import { Award, BarChart3, BookOpen, HelpCircle, Moon, ScrollText, Shuffle, Sun, X, Zap } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { FOOTER_WUXIA_LINES, WUXIA_SCROLL_QUOTES } from '../lib/wuxia';
 import { SPECIAL_THEME_DEFS, type SpecialTheme } from '../lib/rewards';
@@ -117,6 +117,10 @@ export function Layout({ children }: { children: ReactNode }) {
               <Shuffle className="w-4 h-4" />
               <span className="font-serif-tc tracking-wide">模擬出題</span>
             </NavLink>
+            <NavLink to="/rewards" className={navClass}>
+              <Award className="w-4 h-4" />
+              <span className="font-serif-tc tracking-wide">功名錄</span>
+            </NavLink>
             <NavLink to="/stats" className={navClass}>
               <BarChart3 className="w-4 h-4" />
               <span className="font-serif-tc tracking-wide">學習統計</span>
@@ -193,7 +197,7 @@ export function Layout({ children }: { children: ReactNode }) {
         </div>
 
         {/* Mobile Sub-Navigation with Explicit Chinese Labels */}
-        <nav className="sm:hidden grid grid-cols-4 border-t border-[var(--border-ink)]/70 bg-[var(--bg-card)]">
+        <nav className="sm:hidden grid grid-cols-5 border-t border-[var(--border-ink)]/70 bg-[var(--bg-card)]">
           <NavLink to="/" end className={mobileNavClass}>
             <BookOpen className="w-4 h-4" />
             <span>題庫</span>
@@ -205,6 +209,10 @@ export function Layout({ children }: { children: ReactNode }) {
           <NavLink to="/practice" className={mobileNavClass}>
             <Shuffle className="w-4 h-4" />
             <span>出題</span>
+          </NavLink>
+          <NavLink to="/rewards" className={mobileNavClass}>
+            <Award className="w-4 h-4" />
+            <span>功名</span>
           </NavLink>
           <NavLink to="/stats" className={mobileNavClass}>
             <BarChart3 className="w-4 h-4" />
@@ -323,7 +331,7 @@ export function Layout({ children }: { children: ReactNode }) {
                   五、學習統計、離線快取與效能模式
                 </h4>
                 <p className="text-[var(--text-muted)]">
-                  統計頁提供「<strong>客觀修為積分與江湖境界</strong>」、「<strong>公開江湖修為排行榜（含專屬印信徽章）</strong>」、「<strong>《瞿門功名錄》成就</strong>」、「<strong>限定秘笈主題</strong>」、「<strong>江湖心法圖鑑</strong>」、「<strong>快劍連擊模式</strong>」與隨時可產出分享的「<strong>修習戰報卡</strong>」，並即時顯示「網站總解題數、答對／答錯數與答對率」。所有個人進度皆存於本機瀏覽器，支援 JSON 匯出／匯入備份。另有「<strong>一鍵離線快取全站題庫</strong>」（斷網也能刷題）與右上角<strong>深淺色主題／低網速省流模式</strong>切換。
+                  獨立的「<strong>功名錄</strong>」分頁收錄 <strong>13 項成就印信</strong>、<strong>4 款限定秘笈主題</strong>、<strong>24 則江湖心法圖鑑</strong>、<strong>快劍連擊模式</strong>與隨時可產出分享的<strong>修習戰報卡</strong>。「<strong>學習統計</strong>」則專注於客觀修為積分與江湖境界、公開江湖修為排行榜、網站總解題數、個人熟練度／錯題本／珍藏清單、JSON 匯出匯入與離線快取。
                 </p>
               </section>
 
