@@ -3,6 +3,7 @@ import { Link, NavLink } from 'react-router-dom';
 import { BarChart3, BookOpen, HelpCircle, Moon, ScrollText, Shuffle, Sun, X, Zap } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { FOOTER_WUXIA_LINES, WUXIA_SCROLL_QUOTES } from '../lib/wuxia';
+import { SPECIAL_THEME_DEFS, type SpecialTheme } from '../lib/rewards';
 import { FooterInkMist } from './InkLandscape';
 import { SealStamp } from './SealStamp';
 
@@ -15,10 +16,21 @@ export function Layout({ children }: { children: ReactNode }) {
     progress,
     indexData,
     allBossesCleared,
-    goldThemeUnlocked,
-    goldTheme,
-    toggleGoldTheme,
+    specialTheme,
+    setSpecialTheme,
+    rewardsSummary,
   } = useApp();
+
+  const unlockedSpecialThemes = SPECIAL_THEME_DEFS.filter(
+    (d) => rewardsSummary.unlockedThemes[d.id]
+  );
+  const activeSpecialDef = SPECIAL_THEME_DEFS.find((d) => d.id === specialTheme) ?? null;
+  const cycleSpecialTheme = () => {
+    const order: SpecialTheme[] = ['none', ...unlockedSpecialThemes.map((d) => d.id)];
+    const curIdx = order.indexOf(specialTheme);
+    const next = order[(curIdx + 1) % order.length];
+    setSpecialTheme(next);
+  };
   const sealTapCountRef = useRef(0);
   const sealTapTimerRef = useRef<number | null>(null);
   const [scrollModalIdx, setScrollModalIdx] = useState<number | null>(null);
@@ -142,18 +154,18 @@ export function Layout({ children }: { children: ReactNode }) {
               <span className="font-serif-tc">{lowDataMode ? '省流中' : '省流'}</span>
             </button>
 
-            {goldThemeUnlocked && (
+            {unlockedSpecialThemes.length > 0 && (
               <button
                 type="button"
-                onClick={toggleGoldTheme}
-                title={goldTheme ? '切換回原本主題' : '切換隱藏獎勵「黑金秘笈」主題'}
+                onClick={cycleSpecialTheme}
+                title={`點擊切換已解鎖秘笈主題（已解鎖 ${unlockedSpecialThemes.length} 款）`}
                 className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-sm border text-xs transition-colors cursor-pointer font-serif-tc ${
-                  goldTheme
-                    ? 'border-[#d4a64a] bg-[#d4a64a]/20 text-[#e5be67] font-semibold'
-                    : 'border-[var(--gold-ochre)]/60 bg-[var(--bg-subtle)]/70 text-[var(--gold-ochre)] hover:bg-[var(--gold-ochre)]/15'
+                  activeSpecialDef
+                    ? 'border-[var(--gold-ochre)] bg-[var(--gold-ochre)]/18 text-[var(--gold-ochre)] font-semibold'
+                    : 'border-[var(--border-ink)] bg-[var(--bg-subtle)]/70 text-[var(--text-muted)] hover:text-[var(--text-ink)]'
                 }`}
               >
-                <span>{goldTheme ? '黑金中' : '黑金'}</span>
+                <span>{activeSpecialDef ? `${activeSpecialDef.shortName}中` : '秘笈主題'}</span>
               </button>
             )}
 
@@ -311,7 +323,7 @@ export function Layout({ children }: { children: ReactNode }) {
                   五、學習統計、離線快取與效能模式
                 </h4>
                 <p className="text-[var(--text-muted)]">
-                  統計頁提供「<strong>客觀修為積分與江湖境界</strong>」、「<strong>公開江湖修為排行榜</strong>」，並紀錄個人熟練度、錯題本（支援「一鍵特訓」）、珍藏題目與重點清單，同時即時顯示「網站總解題數、答對／答錯數與答對率」。所有個人進度皆存於本機瀏覽器，支援 JSON 匯出／匯入備份。另有「<strong>一鍵離線快取全站題庫</strong>」（斷網也能刷題）與右上角<strong>深淺色主題／低網速省流模式</strong>切換。
+                  統計頁提供「<strong>客觀修為積分與江湖境界</strong>」、「<strong>公開江湖修為排行榜（含專屬印信徽章）</strong>」、「<strong>《瞿門功名錄》成就</strong>」、「<strong>限定秘笈主題</strong>」、「<strong>江湖心法圖鑑</strong>」、「<strong>快劍連擊模式</strong>」與隨時可產出分享的「<strong>修習戰報卡</strong>」，並即時顯示「網站總解題數、答對／答錯數與答對率」。所有個人進度皆存於本機瀏覽器，支援 JSON 匯出／匯入備份。另有「<strong>一鍵離線快取全站題庫</strong>」（斷網也能刷題）與右上角<strong>深淺色主題／低網速省流模式</strong>切換。
                 </p>
               </section>
 

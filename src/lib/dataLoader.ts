@@ -374,6 +374,7 @@ export interface ScoreLeaderboardEntry {
   rankTitle: string;
   solvedCount: number;
   accuracyPct: number;
+  badges?: string[];
   updatedAt: number;
 }
 
@@ -408,6 +409,7 @@ export async function submitScoreLeaderboard(payload: {
   rankTitle: string;
   solvedCount: number;
   accuracyPct: number;
+  badges?: string[];
 }): Promise<{
   ok: boolean;
   registered?: boolean;

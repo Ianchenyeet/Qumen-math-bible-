@@ -46,6 +46,51 @@ html.gold-theme .classical-frame {
   box-shadow: 0 4px 24px -8px rgba(212, 166, 74, 0.22);
 }
 
+/* Unlockable Theme: 竹林青韻（護眼墨竹） */
+html.theme-bamboo,
+html.theme-bamboo.dark {
+  --bg-canvas: #0b1410;
+  --bg-card: #121f19;
+  --bg-subtle: #192b22;
+  --border-ink: #2c4a3b;
+  --text-ink: #e3f0e7;
+  --text-muted: #93b39f;
+  --seal-red: #68b88a;
+  --mineral-blue: #78b5b0;
+  --jade-green: #68b88a;
+  --gold-ochre: #c9b974;
+}
+
+/* Unlockable Theme: 青花宣紙（雅緻日覽） */
+html.theme-porcelain,
+html.theme-porcelain.dark {
+  --bg-canvas: #f3f6fa;
+  --bg-card: #fbfdff;
+  --bg-subtle: #e6eef7;
+  --border-ink: #c1d0e2;
+  --text-ink: #172638;
+  --text-muted: #4b617a;
+  --seal-red: #1d4e89;
+  --mineral-blue: #1d4e89;
+  --jade-green: #2c6e63;
+  --gold-ochre: #8c6a2f;
+}
+
+/* Unlockable Theme: 硃砂御卷（暗紅鎏金） */
+html.theme-crimson,
+html.theme-crimson.dark {
+  --bg-canvas: #160d0d;
+  --bg-card: #211313;
+  --bg-subtle: #2d1a1a;
+  --border-ink: #5c302d;
+  --text-ink: #f7ebe6;
+  --text-muted: #bf9a94;
+  --seal-red: #e05a47;
+  --mineral-blue: #d6985e;
+  --jade-green: #6fb08f;
+  --gold-ochre: #e2b659;
+}
+
 .gold-master-seal {
   box-shadow: 0 0 0 1.5px #d4a64a, 0 0 12px rgba(212, 166, 74, 0.5) !important;
 }

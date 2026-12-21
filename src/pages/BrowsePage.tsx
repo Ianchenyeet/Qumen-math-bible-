@@ -21,6 +21,7 @@ import { SealStamp } from '../components/SealStamp';
 import { useApp } from '../context/AppContext';
 import { fetchGlobalStats, fetchVolumeMap } from '../lib/dataLoader';
 import { matchWuxiaSecretCode } from '../lib/wuxia';
+import { getDailyBountyItem } from '../lib/rewards';
 import type { StatusFilter } from '../types/question';
 
 const STATUS_LABELS: Record<StatusFilter, string> = {
@@ -56,7 +57,11 @@ function loadSavedBrowseFilters(): SavedBrowseFilters {
 }
 
 export function BrowsePage() {
-  const { indexData, indexLoading, indexPartial, indexError, reloadIndex, lowDataMode, progress, cultivation, examHistory } = useApp();
+  const { indexData, indexLoading, indexPartial, indexError, reloadIndex, lowDataMode, progress, cultivation, examHistory, rewardsSummary } = useApp();
+  const dailyBounty = useMemo(
+    () => (indexData ? getDailyBountyItem(indexData.items) : null),
+    [indexData]
+  );
   const [searchParams, setSearchParams] = useSearchParams();
   const [savedInit] = useState<SavedBrowseFilters>(() => loadSavedBrowseFilters());
 
@@ -334,6 +339,44 @@ export function BrowsePage() {
           </Link>
         </div>
       </section>
+
+      {/* Daily Bounty Banner */}
+      {dailyBounty && !indexPartial && (
+        <div className="classical-frame rounded-md px-4 py-3 flex flex-wrap items-center justify-between gap-2.5 border-l-[3px] border-l-[var(--gold-ochre)]">
+          <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm min-w-0">
+            <span className="px-2 py-0.5 rounded-sm bg-[var(--gold-ochre)]/20 border border-[var(--gold-ochre)]/45 text-[var(--gold-ochre)] font-serif-tc font-bold shrink-0">
+              今日武林懸賞
+            </span>
+            <span className="font-mono font-semibold text-[var(--text-ink)] shrink-0">
+              {dailyBounty.questionId}
+            </span>
+            <span className="text-[var(--text-muted)] truncate">
+              {dailyBounty.chapter} · ★{dailyBounty.difficulty} · {dailyBounty.questionType}
+            </span>
+            {rewardsSummary.streaks.currentStreak > 0 && (
+              <span className="px-1.5 py-0.5 rounded-sm bg-[var(--seal-red)]/12 text-[var(--seal-red)] text-[11px] font-serif-tc font-semibold shrink-0">
+                🔥 連修 {rewardsSummary.streaks.currentStreak} 天
+              </span>
+            )}
+          </div>
+          <Link
+            to={`/q/${encodeURIComponent(dailyBounty.questionId)}${
+              dailyBounty.version !== 'original' ? `?v=${dailyBounty.version}` : ''
+            }`}
+            className={`inline-flex items-center gap-1 px-3 py-1 rounded-sm text-xs font-serif-tc font-semibold shrink-0 transition-opacity hover:opacity-90 ${
+              rewardsSummary.dailyBountySolvedToday
+                ? 'border border-[var(--jade-green)]/45 bg-[var(--jade-green)]/12 text-[var(--jade-green)]'
+                : 'bg-[var(--gold-ochre)] text-[#15130f]'
+            }`}
+          >
+            <span>
+              {rewardsSummary.dailyBountySolvedToday
+                ? '今日已懸賞達成 ✓'
+                : `前往應戰（+${dailyBounty.bonusPoints} 修為）→`}
+            </span>
+          </Link>
+        </div>
+      )}
 
       {/* Search & Filter Toggle */}
       <div className="flex flex-col sm:flex-row gap-3">

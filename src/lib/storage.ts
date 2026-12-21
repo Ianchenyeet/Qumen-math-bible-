@@ -7,6 +7,7 @@ import type {
   UserProgressMap,
 } from '../types/question';
 import type { CultivationData } from './wuxia';
+import { emptyRewardsData, type RewardsData, type SpecialTheme } from './rewards';
 
 const THEME_KEY = 'qumen_theme';
 const PROGRESS_KEY = 'qumen_progress_v1';
@@ -18,6 +19,8 @@ const BOSS_SIGNATURE_KEY = 'qumen_boss_signature_v1';
 const CULTIVATION_KEY = 'qumen_cultivation_v1';
 const SCORE_LB_PROFILE_KEY = 'qumen_score_lb_profile_v1';
 const GOLD_THEME_KEY = 'qumen_gold_theme';
+const SPECIAL_THEME_KEY = 'qumen_special_theme_v1';
+const REWARDS_KEY = 'qumen_rewards_v1';
 const LOW_DATA_KEY = 'qumen_low_data';
 const MAX_EXAM_HISTORY = 30;
 
@@ -195,6 +198,71 @@ export function applyGoldTheme(enabled: boolean): void {
   }
 }
 
+const VALID_SPECIAL_THEMES: SpecialTheme[] = ['none', 'gold', 'bamboo', 'porcelain', 'crimson'];
+
+export function getSavedSpecialTheme(): SpecialTheme {
+  try {
+    const raw = localStorage.getItem(SPECIAL_THEME_KEY) as SpecialTheme | null;
+    if (raw && VALID_SPECIAL_THEMES.includes(raw)) return raw;
+    if (localStorage.getItem(GOLD_THEME_KEY) === 'true') return 'gold';
+  } catch {
+    // ignore
+  }
+  return 'none';
+}
+
+export function applySpecialTheme(theme: SpecialTheme, persist = true): void {
+  if (persist) {
+    try {
+      localStorage.setItem(SPECIAL_THEME_KEY, theme);
+      localStorage.setItem(GOLD_THEME_KEY, String(theme === 'gold'));
+    } catch {
+      // ignore
+    }
+  }
+  const root = document.documentElement;
+  root.classList.remove('gold-theme', 'theme-bamboo', 'theme-porcelain', 'theme-crimson');
+  if (theme === 'gold') root.classList.add('gold-theme');
+  else if (theme === 'bamboo') root.classList.add('theme-bamboo');
+  else if (theme === 'porcelain') root.classList.add('theme-porcelain');
+  else if (theme === 'crimson') root.classList.add('theme-crimson');
+}
+
+export function loadRewardsData(): RewardsData {
+  try {
+    const raw = localStorage.getItem(REWARDS_KEY);
+    if (!raw) return emptyRewardsData();
+    const parsed = JSON.parse(raw) as Partial<RewardsData>;
+    if (!parsed || typeof parsed !== 'object') return emptyRewardsData();
+    return {
+      activeDays: Array.isArray(parsed.activeDays)
+        ? parsed.activeDays.filter((s): s is string => typeof s === 'string')
+        : [],
+      dailyBountySolvedDates: Array.isArray(parsed.dailyBountySolvedDates)
+        ? parsed.dailyBountySolvedDates.filter((s): s is string => typeof s === 'string')
+        : [],
+      speedRunBest:
+        parsed.speedRunBest && typeof parsed.speedRunBest === 'object'
+          ? {
+              bestScore: Number(parsed.speedRunBest.bestScore ?? 0) || 0,
+              bestCombo: Number(parsed.speedRunBest.bestCombo ?? 0) || 0,
+              runsCount: Number(parsed.speedRunBest.runsCount ?? 0) || 0,
+            }
+          : { bestScore: 0, bestCombo: 0, runsCount: 0 },
+    };
+  } catch {
+    return emptyRewardsData();
+  }
+}
+
+export function saveRewardsData(data: RewardsData): void {
+  try {
+    localStorage.setItem(REWARDS_KEY, JSON.stringify(data));
+  } catch {
+    // ignore
+  }
+}
+
 export function hasExplicitLowDataPreference(): boolean {
   try {
     const raw = localStorage.getItem(LOW_DATA_KEY);
@@ -358,6 +426,7 @@ export interface ImportedBackup {
   bossSignature: BossSignatureRecord | null;
   cultivation: CultivationData | null;
   leaderboardProfile: LeaderboardProfile | null;
+  rewardsData: RewardsData | null;
 }
 
 export function validateImportedProgress(data: unknown): ImportedBackup | null {
@@ -488,6 +557,27 @@ export function validateImportedProgress(data: unknown): ImportedBackup | null {
     }
   }
 
+  let cleanedRewards: RewardsData | null = null;
+  if (obj.rewardsData && typeof obj.rewardsData === 'object' && !Array.isArray(obj.rewardsData)) {
+    const r = obj.rewardsData as Partial<RewardsData>;
+    cleanedRewards = {
+      activeDays: Array.isArray(r.activeDays)
+        ? r.activeDays.filter((s): s is string => typeof s === 'string')
+        : [],
+      dailyBountySolvedDates: Array.isArray(r.dailyBountySolvedDates)
+        ? r.dailyBountySolvedDates.filter((s): s is string => typeof s === 'string')
+        : [],
+      speedRunBest:
+        r.speedRunBest && typeof r.speedRunBest === 'object'
+          ? {
+              bestScore: Number(r.speedRunBest.bestScore ?? 0) || 0,
+              bestCombo: Number(r.speedRunBest.bestCombo ?? 0) || 0,
+              runsCount: Number(r.speedRunBest.runsCount ?? 0) || 0,
+            }
+          : { bestScore: 0, bestCombo: 0, runsCount: 0 },
+    };
+  }
+
   return {
     progress: cleaned,
     notesProgress: cleanedNotes,
@@ -496,6 +586,7 @@ export function validateImportedProgress(data: unknown): ImportedBackup | null {
     bossSignature: cleanedSig,
     cultivation: cleanedCultivation,
     leaderboardProfile: cleanedLbProfile,
+    rewardsData: cleanedRewards,
   };
 }
 
@@ -506,11 +597,12 @@ export function exportProgressJson(
   bossProgress: BossProgressMap = {},
   bossSignature: BossSignatureRecord | null = null,
   cultivation: CultivationData | null = null,
-  leaderboardProfile: LeaderboardProfile | null = null
+  leaderboardProfile: LeaderboardProfile | null = null,
+  rewardsData: RewardsData | null = null
 ): void {
   const payload = {
     app: 'qumen-math',
-    version: 6,
+    version: 7,
     exportedAt: new Date().toISOString(),
     progress,
     notesProgress,
@@ -519,6 +611,7 @@ export function exportProgressJson(
     ...(bossSignature ? { bossSignature } : {}),
     ...(cultivation ? { cultivation } : {}),
     ...(leaderboardProfile ? { leaderboardProfile } : {}),
+    ...(rewardsData ? { rewardsData } : {}),
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);

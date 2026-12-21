@@ -12,6 +12,9 @@ import {
   Trophy,
   Upload,
   WifiOff,
+  Award,
+  Share2,
+  Zap,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import {
@@ -30,6 +33,8 @@ import {
   validateImportedProgress,
 } from '../lib/storage';
 import { BOSS_SEALS } from '../lib/wuxia';
+import { MASTER_MINDSETS, SPECIAL_THEME_DEFS } from '../lib/rewards';
+import { ReportCardModal } from '../components/ReportCardModal';
 import type { NoteItem } from '../types/question';
 import { SealStamp } from '../components/SealStamp';
 
@@ -46,9 +51,10 @@ export function StatsPage() {
     leaderboardProfile,
     saveLeaderboardProfileRecord,
     allBossesCleared,
-    goldThemeUnlocked,
-    goldTheme,
-    toggleGoldTheme,
+    specialTheme,
+    setSpecialTheme,
+    rewardsData,
+    rewardsSummary,
     replaceProgress,
     mergeProgress,
     clearProgress,
@@ -69,6 +75,8 @@ export function StatsPage() {
   const [lbNameInput, setLbNameInput] = useState(() => leaderboardProfile?.name ?? '');
   const [lbSubmitting, setLbSubmitting] = useState(false);
   const [lbNotice, setLbNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [showReportCard, setShowReportCard] = useState(false);
+  const [showMindsets, setShowMindsets] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -96,6 +104,7 @@ export function StatsPage() {
       rankTitle: cultivationSummary.rank.title,
       solvedCount: cultivationSummary.solvedUniqueCount,
       accuracyPct: cultivationSummary.rawAccuracyPct,
+      badges: rewardsSummary.leaderboardBadges,
     }).then((res) => {
       if (!cancelled && res.ok && res.entries) {
         setLbEntries(res.entries);
@@ -111,6 +120,7 @@ export function StatsPage() {
     cultivationSummary.rank.title,
     cultivationSummary.solvedUniqueCount,
     cultivationSummary.rawAccuracyPct,
+    rewardsSummary.leaderboardBadges,
   ]);
 
   const handleJoinLeaderboard = async () => {
@@ -138,6 +148,7 @@ export function StatsPage() {
       rankTitle: cultivationSummary.rank.title,
       solvedCount: cultivationSummary.solvedUniqueCount,
       accuracyPct: cultivationSummary.rawAccuracyPct,
+      badges: rewardsSummary.leaderboardBadges,
     });
     setLbSubmitting(false);
 
@@ -277,7 +288,8 @@ export function StatsPage() {
           valid.bossProgress,
           valid.bossSignature,
           valid.cultivation,
-          valid.leaderboardProfile
+          valid.leaderboardProfile,
+          valid.rewardsData
         );
         setNotice({
           type: 'ok',
@@ -488,6 +500,15 @@ export function StatsPage() {
                     <span className="text-[11px] font-serif-tc px-1.5 py-0.5 rounded-sm border border-[var(--seal-red)]/40 bg-[var(--seal-red)]/10 text-[var(--seal-red)] shrink-0">
                       {entry.rankTitle}
                     </span>
+                    {entry.badges &&
+                      entry.badges.map((badge) => (
+                        <span
+                          key={badge}
+                          className="text-[10px] font-serif-tc font-bold px-1.5 py-0.5 rounded-sm border border-[var(--gold-ochre)]/50 bg-[var(--gold-ochre)]/15 text-[var(--gold-ochre)] shrink-0"
+                        >
+                          {badge}
+                        </span>
+                      ))}
                     {isMe && (
                       <span className="text-[11px] text-[var(--gold-ochre)] font-serif-tc">
                         （您）
@@ -502,6 +523,190 @@ export function StatsPage() {
                       {entry.score.toLocaleString('zh-TW')} 分
                     </span>
                   </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Quick Rewards Action Bar: Anytime Report Card + Speed-Run Sprint */}
+      <div className="grid sm:grid-cols-2 gap-4">
+        <div className="classical-frame rounded-md p-4 flex items-center justify-between gap-3 border-l-[3px] border-l-[var(--gold-ochre)]">
+          <div className="space-y-0.5 min-w-0">
+            <div className="text-sm font-serif-tc font-bold text-[var(--gold-ochre)] flex items-center gap-1.5">
+              <Share2 className="w-4 h-4 shrink-0" />
+              <span>修習戰報卡（隨時可分享）</span>
+            </div>
+            <p className="text-xs text-[var(--text-muted)] truncate">
+              一鍵生成水墨戰報 PNG 或複製戰績文字
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowReportCard(true)}
+            className="px-3.5 py-2 rounded-sm bg-[var(--gold-ochre)] hover:opacity-90 text-[#15130f] text-xs font-serif-tc font-semibold cursor-pointer shrink-0"
+          >
+            產出戰報卡
+          </button>
+        </div>
+
+        <div className="classical-frame rounded-md p-4 flex items-center justify-between gap-3 border-l-[3px] border-l-[var(--seal-red)]">
+          <div className="space-y-0.5 min-w-0">
+            <div className="text-sm font-serif-tc font-bold text-[var(--seal-red)] flex items-center gap-1.5">
+              <Zap className="w-4 h-4 shrink-0" />
+              <span>快劍連擊模式（3 分鐘）</span>
+            </div>
+            <p className="text-xs text-[var(--text-muted)] truncate">
+              {rewardsSummary.speedRunUnlocked
+                ? `最佳 ${rewardsData.speedRunBest.bestScore} 分 · 最高連擊 ×${rewardsData.speedRunBest.bestCombo}`
+                : `再完成 ${Math.max(0, 5 - cultivation.totalAttempts)} 題自動判題解鎖`}
+            </p>
+          </div>
+          <Link
+            to="/speed-run"
+            className={`px-3.5 py-2 rounded-sm text-xs font-serif-tc font-semibold shrink-0 ${
+              rewardsSummary.speedRunUnlocked
+                ? 'bg-[var(--seal-red)] hover:opacity-90 text-[#faf7f0]'
+                : 'border border-[var(--border-ink)] text-[var(--text-muted)]'
+            }`}
+          >
+            {rewardsSummary.speedRunUnlocked ? '拔劍挑戰 →' : '查看條件'}
+          </Link>
+        </div>
+      </div>
+
+      {/* Special Unlockable Themes */}
+      <div className="classical-frame rounded-md p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-serif-tc font-bold">限定秘笈主題</h2>
+          <button
+            type="button"
+            onClick={() => setSpecialTheme('none')}
+            className={`text-xs font-serif-tc px-2.5 py-1 rounded-sm border cursor-pointer ${
+              specialTheme === 'none'
+                ? 'border-[var(--mineral-blue)] bg-[var(--mineral-blue)]/15 text-[var(--mineral-blue)] font-semibold'
+                : 'border-[var(--border-ink)] text-[var(--text-muted)] hover:text-[var(--text-ink)]'
+            }`}
+          >
+            使用預設日夜主題
+          </button>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {SPECIAL_THEME_DEFS.map((t) => {
+            const unlocked = rewardsSummary.unlockedThemes[t.id];
+            const active = specialTheme === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                disabled={!unlocked}
+                onClick={() => setSpecialTheme(active ? 'none' : t.id)}
+                className={`text-left p-3 rounded-sm border transition-all ${
+                  active
+                    ? 'border-[var(--gold-ochre)] bg-[var(--gold-ochre)]/12'
+                    : unlocked
+                      ? 'border-[var(--border-ink)] hover:border-[var(--gold-ochre)]/70 cursor-pointer'
+                      : 'border-[var(--border-ink)]/60 opacity-50 cursor-not-allowed'
+                }`}
+              >
+                <div className="flex items-center gap-2 mb-1.5">
+                  <span
+                    className="w-4 h-4 rounded-full border shrink-0"
+                    style={{ backgroundColor: t.swatchBg, borderColor: t.swatchAccent }}
+                  />
+                  <span className="font-serif-tc font-bold text-xs">{t.name}</span>
+                </div>
+                <div className="text-[11px] text-[var(--text-muted)]">
+                  {active ? '套用中 ✓' : unlocked ? '點擊套用' : t.unlockRule}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Achievements Cabinet (《瞿門功名錄》) */}
+      <div className="classical-frame rounded-md p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-serif-tc font-bold flex items-center gap-2">
+            <Award className="w-4 h-4 text-[var(--gold-ochre)]" />
+            <span>《瞿門功名錄》成就印信</span>
+          </h2>
+          <span className="text-xs font-mono text-[var(--text-muted)]">
+            已解鎖 <strong className="text-[var(--gold-ochre)]">{rewardsSummary.unlockedAchievementCount}</strong> / {rewardsSummary.achievements.length}
+            {rewardsSummary.streaks.currentStreak > 0 && ` · 🔥 連修 ${rewardsSummary.streaks.currentStreak} 天`}
+          </span>
+        </div>
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          {rewardsSummary.achievements.map((a) => (
+            <div
+              key={a.id}
+              className={`p-3 rounded-sm border flex items-start gap-2.5 ${
+                a.unlocked
+                  ? 'border-[var(--gold-ochre)]/60 bg-[var(--gold-ochre)]/10'
+                  : 'border-[var(--border-ink)]/60 bg-[var(--bg-subtle)]/25 opacity-60'
+              }`}
+            >
+              <SealStamp
+                text={a.seal}
+                size="sm"
+                variant={a.unlocked ? 'solid' : 'outline'}
+                className={a.unlocked ? 'gold-master-seal shrink-0' : 'shrink-0'}
+              />
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="font-serif-tc font-bold text-xs truncate">
+                    {a.title}
+                    {a.extraLabel ? `（${a.extraLabel}）` : ''}
+                  </span>
+                  <span className="text-[10px] font-mono text-[var(--text-muted)] shrink-0">
+                    {a.progressText}
+                  </span>
+                </div>
+                <p className="text-[11px] text-[var(--text-muted)] leading-snug">
+                  {a.description}
+                </p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Mindsets Collection (江湖心法圖鑑) */}
+      <div className="classical-frame rounded-md p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-serif-tc font-bold">江湖心法圖鑑</h2>
+          <div className="flex items-center gap-3 text-xs">
+            <span className="font-mono text-[var(--text-muted)]">
+              已收集 <strong className="text-[var(--gold-ochre)]">{rewardsSummary.unlockedMindsetCount}</strong> / {MASTER_MINDSETS.length} 則
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowMindsets((v) => !v)}
+              className="px-2.5 py-1 rounded-sm border border-[var(--border-ink)] hover:bg-[var(--bg-subtle)] font-serif-tc cursor-pointer"
+            >
+              {showMindsets ? '收合圖鑑' : '展開圖鑑'}
+            </button>
+          </div>
+        </div>
+        {showMindsets && (
+          <div className="grid sm:grid-cols-2 gap-2.5 pt-1">
+            {MASTER_MINDSETS.map((m, idx) => {
+              const unlocked = idx < rewardsSummary.unlockedMindsetCount;
+              return (
+                <div
+                  key={m.seal}
+                  className={`p-3 rounded-sm border text-xs flex items-start gap-2.5 ${
+                    unlocked
+                      ? 'border-[var(--border-ink)] bg-[var(--bg-subtle)]/35'
+                      : 'border-[var(--border-ink)]/40 opacity-45'
+                  }`}
+                >
+                  <SealStamp text={unlocked ? m.seal : '未解'} size="sm" variant={unlocked ? 'outline' : 'outline'} />
+                  <p className="leading-relaxed font-serif-tc">
+                    {unlocked ? m.quote : '完成更多《瞿門功名錄》成就即可解鎖此則江湖心法。'}
+                  </p>
                 </div>
               );
             })}
@@ -642,13 +847,13 @@ export function StatsPage() {
               華山絕頂 · 五絕印信櫃
             </h2>
             <div className="flex flex-wrap items-center gap-2 text-xs font-serif-tc">
-              {goldThemeUnlocked && (
+              {rewardsSummary.unlockedThemes.gold && (
                 <button
                   type="button"
-                  onClick={toggleGoldTheme}
+                  onClick={() => setSpecialTheme(specialTheme === 'gold' ? 'none' : 'gold')}
                   className="px-2.5 py-1 rounded-sm border border-[var(--gold-ochre)] text-[var(--gold-ochre)] hover:bg-[var(--gold-ochre)]/15 cursor-pointer"
                 >
-                  {goldTheme ? '黑金秘笈：開啟中' : '啟用黑金秘笈'}
+                  {specialTheme === 'gold' ? '黑金秘笈：開啟中' : '啟用黑金秘笈'}
                 </button>
               )}
               <Link
@@ -703,7 +908,8 @@ export function StatsPage() {
                 bossProgress,
                 bossSignature,
                 cultivation,
-                leaderboardProfile
+                leaderboardProfile,
+                rewardsData
               )
             }
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-sm bg-[var(--mineral-blue)] hover:opacity-90 text-[#faf7f0] text-sm font-serif-tc cursor-pointer"
@@ -821,6 +1027,7 @@ export function StatsPage() {
           })}
         </div>
       </div>
+      {showReportCard && <ReportCardModal onClose={() => setShowReportCard(false)} />}
     </div>
   );
 }

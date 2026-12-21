@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { recordGlobalSolved } from '../lib/dataLoader';
+import { getDailyBountyItem } from '../lib/rewards';
 import { getFillSpec, gradeFillBlanks, gradeMultiChoiceGsat } from '../lib/grading';
 import { pickWuxiaPraise } from '../lib/wuxia';
 import type { Question, QuestionSection } from '../types/question';
@@ -43,7 +44,12 @@ export function QuestionCard({
   initialVersion = 'original',
   onAttempted,
 }: QuestionCardProps) {
-  const { indexData, progress, toggleQuestionFlag, recordGradedAttempt } = useApp();
+  const { indexData, progress, toggleQuestionFlag, recordGradedAttempt, recordDailyBountySolved } = useApp();
+  const [bountyAwarded, setBountyAwarded] = useState(false);
+  const dailyBounty = useMemo(
+    () => (indexData ? getDailyBountyItem(indexData.items) : null),
+    [indexData]
+  );
   const status = progress[question.id] ?? {};
   const hasChapterNotes = Boolean(indexData?.noteChapters?.includes(question.chapter));
 
@@ -166,6 +172,15 @@ export function QuestionCard({
           ? 1
           : 0;
     recordGradedAttempt(`${question.id}#${activeVersion}`, question.difficulty, scoreRatio);
+    if (
+      isCorrect &&
+      dailyBounty &&
+      dailyBounty.questionId === question.id &&
+      dailyBounty.version === activeVersion
+    ) {
+      recordDailyBountySolved(dailyBounty.dateKey, dailyBounty.bonusPoints);
+      setBountyAwarded(true);
+    }
     void recordGlobalSolved(1, 'single', isCorrect ? 1 : 0, isCorrect ? 0 : 1);
     onAttempted?.(isCorrect);
   };
@@ -198,6 +213,15 @@ export function QuestionCard({
       question.difficulty,
       res.isAllCorrect ? 1 : 0
     );
+    if (
+      res.isAllCorrect &&
+      dailyBounty &&
+      dailyBounty.questionId === question.id &&
+      dailyBounty.version === activeVersion
+    ) {
+      recordDailyBountySolved(dailyBounty.dateKey, dailyBounty.bonusPoints);
+      setBountyAwarded(true);
+    }
     void recordGlobalSolved(1, 'single', res.isAllCorrect ? 1 : 0, res.isAllCorrect ? 0 : 1);
     onAttempted?.(res.isAllCorrect);
   };
@@ -214,6 +238,11 @@ export function QuestionCard({
 
   return (
     <article className="classical-frame classical-corner-frame rounded-md overflow-hidden">
+      {bountyAwarded && (
+        <div className="px-5 py-2 bg-[var(--gold-ochre)]/15 border-b border-[var(--gold-ochre)]/40 text-xs font-serif-tc font-bold text-[var(--gold-ochre)] flex items-center justify-center gap-2">
+          <span>🎯 今日武林懸賞達成！額外修為 +{dailyBounty?.bonusPoints ?? 8}</span>
+        </div>
+      )}
       {/* Header metadata bar */}
       <div className="px-5 py-3.5 border-b border-[var(--border-ink)] bg-[var(--bg-subtle)]/50 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2 text-xs">

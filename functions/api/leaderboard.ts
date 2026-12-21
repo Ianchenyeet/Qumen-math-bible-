@@ -7,7 +7,27 @@ interface LeaderboardRow {
   rank_title: string;
   solved_count: number;
   accuracy_pct: number;
+  badges?: string;
   updated_at: number;
+}
+
+function parseBadges(raw?: string | null): string[] {
+  if (!raw || typeof raw !== 'string') return [];
+  return raw
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, 3);
+}
+
+function sanitizeBadges(raw: unknown): string {
+  if (!Array.isArray(raw)) return '';
+  return raw
+    .filter((s): s is string => typeof s === 'string')
+    .map((s) => s.replace(/[,\x00-\x1f\x7f]/g, '').trim().slice(0, 4))
+    .filter(Boolean)
+    .slice(0, 3)
+    .join(',');
 }
 
 function mapRows(rows: LeaderboardRow[]) {
@@ -18,6 +38,7 @@ function mapRows(rows: LeaderboardRow[]) {
     rankTitle: r.rank_title,
     solvedCount: Number(r.solved_count ?? 0),
     accuracyPct: Number(r.accuracy_pct ?? 0),
+    badges: parseBadges(r.badges),
     updatedAt: Number(r.updated_at ?? 0),
   }));
 }
@@ -37,7 +58,7 @@ export async function onRequestGet(ctx: PagesContext) {
 
     const res = await db
       .prepare(
-        `SELECT id, name, score, rank_title, solved_count, accuracy_pct, updated_at
+        `SELECT id, name, score, rank_title, solved_count, accuracy_pct, badges, updated_at
          FROM score_leaderboard
          ORDER BY score DESC, updated_at ASC
          LIMIT 100`
@@ -78,6 +99,7 @@ export async function onRequestPost(ctx: PagesContext) {
       rankTitle?: unknown;
       solvedCount?: unknown;
       accuracyPct?: unknown;
+      badges?: unknown;
     } = {};
     try {
       body = (await ctx.request.json()) as typeof body;
@@ -112,6 +134,7 @@ export async function onRequestPost(ctx: PagesContext) {
       typeof body.rankTitle === 'string'
         ? body.rankTitle.replace(/[\x00-\x1f\x7f]/g, '').trim().slice(0, 24) || '初入江湖'
         : '初入江湖';
+    const badgesStr = sanitizeBadges(body.badges);
 
     const existing = await db
       .prepare(
@@ -133,27 +156,27 @@ export async function onRequestPost(ctx: PagesContext) {
       }
       await db
         .prepare(
-          `INSERT INTO score_leaderboard (client_token, name, score, rank_title, solved_count, accuracy_pct, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?)`
+          `INSERT INTO score_leaderboard (client_token, name, score, rank_title, solved_count, accuracy_pct, badges, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
         )
-        .bind(clientToken, name, score, rankTitle, solvedCount, accuracyPct, now)
+        .bind(clientToken, name, score, rankTitle, solvedCount, accuracyPct, badgesStr, now)
         .run();
       registered = true;
     } else {
       await db
         .prepare(
           `UPDATE score_leaderboard
-           SET score = ?, rank_title = ?, solved_count = ?, accuracy_pct = ?, updated_at = ?
+           SET score = ?, rank_title = ?, solved_count = ?, accuracy_pct = ?, badges = ?, updated_at = ?
            WHERE client_token = ?`
         )
-        .bind(score, rankTitle, solvedCount, accuracyPct, now, clientToken)
+        .bind(score, rankTitle, solvedCount, accuracyPct, badgesStr, now, clientToken)
         .run();
       updated = true;
     }
 
     const listRes = await db
       .prepare(
-        `SELECT id, name, score, rank_title, solved_count, accuracy_pct, updated_at
+        `SELECT id, name, score, rank_title, solved_count, accuracy_pct, badges, updated_at
          FROM score_leaderboard
          ORDER BY score DESC, updated_at ASC
          LIMIT 100`
@@ -185,6 +208,7 @@ export async function onRequestPost(ctx: PagesContext) {
               rankTitle: mine.rank_title,
               solvedCount: Number(mine.solved_count),
               accuracyPct: Number(mine.accuracy_pct),
+              badges: parseBadges(mine.badges),
               updatedAt: Number(mine.updated_at),
             }
           : null,

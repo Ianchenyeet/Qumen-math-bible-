@@ -45,12 +45,14 @@ export interface CultivationData {
   totalAttempts: number;
   totalCorrectWeighted: number;
   items: Record<string, CultivationItemRecord>;
+  bountyBonus?: number;
 }
 
 export interface CultivationSummary {
   score: number;
   baseScore: number;
   correctionScore: number;
+  bountyBonus: number;
   smoothAccuracy: number;
   multiplier: number;
   rawAccuracyPct: number;
@@ -104,9 +106,12 @@ export function computeCultivationSummary(data: CultivationData): CultivationSum
     }
   }
 
+  const bountyBonus = Math.max(0, Math.round(data.bountyBonus || 0));
   const smoothAccuracy = (data.totalCorrectWeighted + 2) / (data.totalAttempts + 4);
   const multiplier = 0.4 + 0.8 * smoothAccuracy;
-  const score = data.totalAttempts > 0 ? Math.round((baseScore + correctionScore) * multiplier) : 0;
+  const score =
+    (data.totalAttempts > 0 ? Math.round((baseScore + correctionScore) * multiplier) : 0) +
+    bountyBonus;
   const rawAccuracyPct =
     data.totalAttempts > 0 ? Math.round((data.totalCorrectWeighted / data.totalAttempts) * 100) : 0;
 
@@ -114,6 +119,7 @@ export function computeCultivationSummary(data: CultivationData): CultivationSum
     score,
     baseScore: Math.round(baseScore * 10) / 10,
     correctionScore: Math.round(correctionScore * 10) / 10,
+    bountyBonus,
     smoothAccuracy: Math.round(smoothAccuracy * 100) / 100,
     multiplier: Math.round(multiplier * 100) / 100,
     rawAccuracyPct,

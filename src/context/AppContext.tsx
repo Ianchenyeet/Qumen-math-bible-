@@ -1,11 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { fetchIndex, fetchIndexFirst, hasFullIndexCache } from '../lib/dataLoader';
 import {
-  applyGoldTheme,
+  applySpecialTheme,
   applyLowDataMode,
   applyTheme,
   emptyCultivationData,
-  getSavedGoldTheme,
+  getSavedSpecialTheme,
   getSavedLowDataMode,
   getSavedTheme,
   hasExplicitLowDataPreference,
@@ -16,6 +16,7 @@ import {
   loadLeaderboardProfile,
   loadNotesProgress,
   loadProgress,
+  loadRewardsData,
   saveBossProgress,
   saveBossSignature,
   saveCultivation,
@@ -23,10 +24,19 @@ import {
   saveLeaderboardProfile,
   saveNotesProgress,
   saveProgress,
+  saveRewardsData,
   type BossProgressMap,
   type BossSignatureRecord,
   type LeaderboardProfile,
 } from '../lib/storage';
+import {
+  emptyRewardsData,
+  evaluateRewards,
+  getLocalDateKey,
+  type RewardsData,
+  type RewardsSummary,
+  type SpecialTheme,
+} from '../lib/rewards';
 import {
   computeCultivationSummary,
   type CultivationData,
@@ -68,6 +78,12 @@ interface AppContextValue {
   goldThemeUnlocked: boolean;
   goldTheme: boolean;
   toggleGoldTheme: () => void;
+  specialTheme: SpecialTheme;
+  setSpecialTheme: (theme: SpecialTheme) => void;
+  rewardsData: RewardsData;
+  rewardsSummary: RewardsSummary;
+  recordDailyBountySolved: (dateKey?: string, bonusPoints?: number) => void;
+  recordSpeedRunResult: (score: number, bestCombo: number) => void;
   markBossSolved: (bossId: string) => void;
   toggleQuestionFlag: (id: string, flag: 'mastered' | 'wrong' | 'bookmarked') => void;
   toggleNoteFlag: (id: string, flag: 'read' | 'bookmarked') => void;
@@ -80,7 +96,8 @@ interface AppContextValue {
     nextBoss?: BossProgressMap,
     nextSig?: BossSignatureRecord | null,
     nextCultivation?: CultivationData | null,
-    nextLbProfile?: LeaderboardProfile | null
+    nextLbProfile?: LeaderboardProfile | null,
+    nextRewards?: RewardsData | null
   ) => void;
   mergeProgress: (
     incoming: UserProgressMap,
@@ -89,7 +106,8 @@ interface AppContextValue {
     incomingBoss?: BossProgressMap,
     incomingSig?: BossSignatureRecord | null,
     incomingCultivation?: CultivationData | null,
-    incomingLbProfile?: LeaderboardProfile | null
+    incomingLbProfile?: LeaderboardProfile | null,
+    incomingRewards?: RewardsData | null
   ) => void;
   clearProgress: () => void;
 }
@@ -116,14 +134,38 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [leaderboardProfile, setLeaderboardProfile] = useState<LeaderboardProfile | null>(() =>
     loadLeaderboardProfile()
   );
+  const [rewardsData, setRewardsData] = useState<RewardsData>(() => loadRewardsData());
   const cultivationSummary = useMemo(() => computeCultivationSummary(cultivation), [cultivation]);
-  const [goldTheme, setGoldTheme] = useState<boolean>(() => getSavedGoldTheme());
+  const [specialTheme, setSpecialThemeState] = useState<SpecialTheme>(() => getSavedSpecialTheme());
   const goldThemeUnlocked = Object.keys(bossProgress).length >= 3;
   const allBossesCleared = Object.keys(bossProgress).length >= 5;
+  const goldTheme = specialTheme === 'gold';
+
+  const rewardsSummary = useMemo(
+    () =>
+      evaluateRewards({
+        cultivation,
+        cultivationSummary,
+        examHistory,
+        bossProgress,
+        rewardsData,
+        indexItems: indexData?.items ?? [],
+      }),
+    [cultivation, cultivationSummary, examHistory, bossProgress, rewardsData, indexData]
+  );
 
   useEffect(() => {
-    applyGoldTheme(goldThemeUnlocked && goldTheme);
-  }, [goldThemeUnlocked, goldTheme]);
+    const active =
+      specialTheme !== 'none' && rewardsSummary.unlockedThemes[specialTheme]
+        ? specialTheme
+        : 'none';
+    applySpecialTheme(active, false);
+  }, [specialTheme, rewardsSummary.unlockedThemes]);
+
+  const setSpecialTheme = useCallback((next: SpecialTheme) => {
+    setSpecialThemeState(next);
+    applySpecialTheme(next, true);
+  }, []);
 
   useEffect(() => {
     applyTheme(theme);
@@ -289,7 +331,66 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const toggleGoldTheme = useCallback(() => {
-    setGoldTheme((prev) => !prev);
+    setSpecialTheme(specialTheme === 'gold' ? 'none' : 'gold');
+  }, [specialTheme, setSpecialTheme]);
+
+  const recordActiveDay = useCallback(() => {
+    const todayKey = getLocalDateKey();
+    setRewardsData((prev) => {
+      if (prev.activeDays.includes(todayKey)) return prev;
+      const next: RewardsData = { ...prev, activeDays: [...prev.activeDays, todayKey].slice(-120) };
+      saveRewardsData(next);
+      return next;
+    });
+  }, []);
+
+  const recordDailyBountySolved = useCallback((dateKey?: string, bonusPoints = 8) => {
+    const key = dateKey ?? getLocalDateKey();
+    let added = false;
+    setRewardsData((prev) => {
+      if (prev.dailyBountySolvedDates.includes(key)) return prev;
+      added = true;
+      const activeDays = prev.activeDays.includes(key)
+        ? prev.activeDays
+        : [...prev.activeDays, key].slice(-120);
+      const next: RewardsData = {
+        ...prev,
+        activeDays,
+        dailyBountySolvedDates: [...prev.dailyBountySolvedDates, key].slice(-365),
+      };
+      saveRewardsData(next);
+      return next;
+    });
+    if (added && bonusPoints > 0) {
+      setCultivation((prev) => {
+        const next: CultivationData = {
+          ...prev,
+          bountyBonus: (prev.bountyBonus ?? 0) + bonusPoints,
+        };
+        saveCultivation(next);
+        return next;
+      });
+    }
+  }, []);
+
+  const recordSpeedRunResult = useCallback((score: number, bestCombo: number) => {
+    const todayKey = getLocalDateKey();
+    setRewardsData((prev) => {
+      const activeDays = prev.activeDays.includes(todayKey)
+        ? prev.activeDays
+        : [...prev.activeDays, todayKey].slice(-120);
+      const next: RewardsData = {
+        ...prev,
+        activeDays,
+        speedRunBest: {
+          bestScore: Math.max(prev.speedRunBest.bestScore, score),
+          bestCombo: Math.max(prev.speedRunBest.bestCombo, bestCombo),
+          runsCount: prev.speedRunBest.runsCount + 1,
+        },
+      };
+      saveRewardsData(next);
+      return next;
+    });
   }, []);
 
   const markBossSolved = useCallback((bossId: string) => {
@@ -338,8 +439,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         saveCultivation(next);
         return next;
       });
+      recordActiveDay();
     },
-    []
+    [recordActiveDay]
   );
 
   const recordCorrection = useCallback((itemKey: string, difficulty: number) => {
@@ -368,7 +470,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       nextBoss: BossProgressMap = {},
       nextSig: BossSignatureRecord | null = null,
       nextCultivation: CultivationData | null = null,
-      nextLbProfile: LeaderboardProfile | null = null
+      nextLbProfile: LeaderboardProfile | null = null,
+      nextRewards: RewardsData | null = null
     ) => {
       saveProgress(next);
       setProgress(next);
@@ -385,6 +488,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setCultivation(cult);
       saveLeaderboardProfile(nextLbProfile);
       setLeaderboardProfile(nextLbProfile);
+      const rew = nextRewards ?? emptyRewardsData();
+      saveRewardsData(rew);
+      setRewardsData(rew);
     },
     []
   );
@@ -397,7 +503,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       incomingBoss: BossProgressMap = {},
       incomingSig: BossSignatureRecord | null = null,
       incomingCultivation: CultivationData | null = null,
-      incomingLbProfile: LeaderboardProfile | null = null
+      incomingLbProfile: LeaderboardProfile | null = null,
+      incomingRewards: RewardsData | null = null
     ) => {
       setProgress((prev) => {
         const merged: UserProgressMap = { ...prev };
@@ -474,6 +581,28 @@ export function AppProvider({ children }: { children: ReactNode }) {
           return incomingLbProfile;
         });
       }
+      if (incomingRewards) {
+        setRewardsData((prev) => {
+          const merged: RewardsData = {
+            activeDays: [...new Set([...prev.activeDays, ...incomingRewards.activeDays])].sort().slice(-120),
+            dailyBountySolvedDates: [
+              ...new Set([
+                ...prev.dailyBountySolvedDates,
+                ...incomingRewards.dailyBountySolvedDates,
+              ]),
+            ]
+              .sort()
+              .slice(-365),
+            speedRunBest: {
+              bestScore: Math.max(prev.speedRunBest.bestScore, incomingRewards.speedRunBest.bestScore),
+              bestCombo: Math.max(prev.speedRunBest.bestCombo, incomingRewards.speedRunBest.bestCombo),
+              runsCount: Math.max(prev.speedRunBest.runsCount, incomingRewards.speedRunBest.runsCount),
+            },
+          };
+          saveRewardsData(merged);
+          return merged;
+        });
+      }
     },
     []
   );
@@ -494,8 +623,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setCultivation(emptyCult);
     saveLeaderboardProfile(null);
     setLeaderboardProfile(null);
-    setGoldTheme(false);
-    applyGoldTheme(false);
+    const emptyRew = emptyRewardsData();
+    saveRewardsData(emptyRew);
+    setRewardsData(emptyRew);
+    setSpecialThemeState('none');
+    applySpecialTheme('none', true);
   }, []);
 
   return (
@@ -526,6 +658,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
         goldThemeUnlocked,
         goldTheme,
         toggleGoldTheme,
+        specialTheme,
+        setSpecialTheme,
+        rewardsData,
+        rewardsSummary,
+        recordDailyBountySolved,
+        recordSpeedRunResult,
         markBossSolved,
         toggleQuestionFlag,
         toggleNoteFlag,
