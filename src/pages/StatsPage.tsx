@@ -46,6 +46,7 @@ export function StatsPage() {
     leaderboardProfile,
     saveLeaderboardProfileRecord,
     allBossesCleared,
+    goldThemeUnlocked,
     goldTheme,
     toggleGoldTheme,
     replaceProgress,
@@ -266,7 +267,7 @@ export function StatsPage() {
       const eCount = valid.examHistory.length;
       if (
         window.confirm(
-          `偵測到 ${qCount} 筆題庫紀錄、${nCount} 筆重點紀錄與 ${eCount} 份考卷紀錄。按「確定」合併至現有進度，按「取消」則略過。`
+          `偵測到 ${qCount} 筆題庫紀錄、${nCount} 筆重點紀錄與 ${eCount} 份考卷紀錄（含修為積分、排行榜本機紀錄與彩蛋進度）。按「確定」合併至現有進度，按「取消」則略過。`
         )
       ) {
         mergeProgress(
@@ -280,7 +281,7 @@ export function StatsPage() {
         );
         setNotice({
           type: 'ok',
-          text: `成功匯入並合併 ${qCount} 筆題庫紀錄、${nCount} 筆重點紀錄與 ${eCount} 份考卷紀錄。`,
+          text: `成功匯入並合併 ${qCount} 筆題庫紀錄、${nCount} 筆重點紀錄與 ${eCount} 份考卷紀錄（含修為積分、排行榜本機紀錄與彩蛋進度）。`,
         });
       }
     } catch {
@@ -293,7 +294,7 @@ export function StatsPage() {
   const handleClear = () => {
     if (
       window.confirm(
-        '確定要清除所有本機修習進度（已熟練、錯題本、珍藏題目、重點紀錄與考卷歷史）嗎？此動作無法復原。'
+        '確定要清除所有本機修習進度（已熟練、錯題本、珍藏題目、重點紀錄、考卷歷史、修為積分、排行榜本機登錄與彩蛋進度）嗎？此動作無法復原。'
       )
     ) {
       clearProgress();
@@ -342,6 +343,9 @@ export function StatsPage() {
                     %
                   </span>
                 )}
+              </div>
+              <div className="text-[11px] text-[var(--text-muted)]/85">
+                總題數含早期累積與手寫證明題
               </div>
             </>
           ) : (
@@ -638,7 +642,7 @@ export function StatsPage() {
               華山絕頂 · 五絕印信櫃
             </h2>
             <div className="flex flex-wrap items-center gap-2 text-xs font-serif-tc">
-              {allBossesCleared && (
+              {goldThemeUnlocked && (
                 <button
                   type="button"
                   onClick={toggleGoldTheme}
@@ -685,7 +689,7 @@ export function StatsPage() {
       <div className="classical-frame rounded-md p-5 space-y-3">
         <h2 className="text-base font-serif-tc font-bold">修習進度備份與還原（LocalStorage）</h2>
         <p className="text-xs text-[var(--text-muted)] leading-relaxed">
-          本網站為純靜態架構，你的練習紀錄僅儲存於目前瀏覽器。建議定期匯出 JSON 備份，或在其他裝置匯入接續刷題。
+          你的個人題庫、重點、考卷與修為紀錄僅儲存於目前瀏覽器（全站統計與公開排行榜另行同步至雲端）。建議定期匯出 JSON 備份，或在其他裝置匯入接續刷題。
         </p>
 
         <div className="flex flex-wrap items-center gap-3 pt-1">

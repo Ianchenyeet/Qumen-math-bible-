@@ -65,6 +65,7 @@ interface AppContextValue {
   leaderboardProfile: LeaderboardProfile | null;
   saveLeaderboardProfileRecord: (profile: LeaderboardProfile) => void;
   allBossesCleared: boolean;
+  goldThemeUnlocked: boolean;
   goldTheme: boolean;
   toggleGoldTheme: () => void;
   markBossSolved: (bossId: string) => void;
@@ -117,11 +118,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
   const cultivationSummary = useMemo(() => computeCultivationSummary(cultivation), [cultivation]);
   const [goldTheme, setGoldTheme] = useState<boolean>(() => getSavedGoldTheme());
+  const goldThemeUnlocked = Object.keys(bossProgress).length >= 3;
   const allBossesCleared = Object.keys(bossProgress).length >= 5;
 
   useEffect(() => {
-    applyGoldTheme(allBossesCleared && goldTheme);
-  }, [allBossesCleared, goldTheme]);
+    applyGoldTheme(goldThemeUnlocked && goldTheme);
+  }, [goldThemeUnlocked, goldTheme]);
 
   useEffect(() => {
     applyTheme(theme);
@@ -521,6 +523,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         leaderboardProfile,
         saveLeaderboardProfileRecord,
         allBossesCleared,
+        goldThemeUnlocked,
         goldTheme,
         toggleGoldTheme,
         markBossSolved,

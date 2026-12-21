@@ -176,6 +176,18 @@ export function ApiDocsPage() {
                   批改作答並回傳仿學測分數與逐題詳解
                 </td>
               </tr>
+              <tr>
+                <td className="py-2.5 pr-3 font-mono text-xs">GET /api/stats</td>
+                <td className="py-2.5 text-[var(--text-muted)]">
+                  取得全站累積解題數、答對／答錯數統計
+                </td>
+              </tr>
+              <tr>
+                <td className="py-2.5 pr-3 font-mono text-xs">GET /api/leaderboard</td>
+                <td className="py-2.5 text-[var(--text-muted)]">
+                  取得公開江湖修為排行榜前 50 名
+                </td>
+              </tr>
             </tbody>
           </table>
         </div>

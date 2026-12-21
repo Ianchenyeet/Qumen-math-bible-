@@ -15,6 +15,7 @@ export function Layout({ children }: { children: ReactNode }) {
     progress,
     indexData,
     allBossesCleared,
+    goldThemeUnlocked,
     goldTheme,
     toggleGoldTheme,
   } = useApp();
@@ -141,7 +142,7 @@ export function Layout({ children }: { children: ReactNode }) {
               <span className="font-serif-tc">{lowDataMode ? '省流中' : '省流'}</span>
             </button>
 
-            {allBossesCleared && (
+            {goldThemeUnlocked && (
               <button
                 type="button"
                 onClick={toggleGoldTheme}
@@ -301,7 +302,7 @@ export function Layout({ children }: { children: ReactNode }) {
                   四、模擬出題與考卷系統
                 </h4>
                 <p className="text-[var(--text-muted)]">
-                  可自訂冊別、章節、題型與題數（最高從 2,391 題池不重複抽出）。採嚴格考試模式（交卷後才一次批改與看詳解），支援仿學測多選部分給分、逐題訂正、<strong>固定時間／依難度動態配時（標準、從容、衝刺）</strong>、以及<strong>全部清單／逐題顯示</strong>切換。完成後可列印或存成<strong>題目卷 PDF 與解答解析卷 PDF</strong>，也能分享考卷連結並自動保存最近 30 份考卷紀錄。
+                  可自訂冊別、章節、題型、難度（★1～★5）與題數（最高從 2,391 題池不重複抽出）。採嚴格考試模式（交卷後才一次批改與看詳解），支援仿學測多選部分給分、逐題訂正、<strong>固定時間／依難度動態配時（標準、從容、衝刺）</strong>、以及<strong>全部清單／逐題顯示</strong>切換。完成後可列印或存成<strong>題目卷 PDF 與解答解析卷 PDF</strong>，也能分享考卷連結並自動保存最近 30 份考卷紀錄。
                 </p>
               </section>
 
@@ -310,7 +311,7 @@ export function Layout({ children }: { children: ReactNode }) {
                   五、學習統計、離線快取與效能模式
                 </h4>
                 <p className="text-[var(--text-muted)]">
-                  統計頁紀錄個人熟練度、錯題本（支援「一鍵特訓」）、珍藏題目與重點清單，並即時顯示「網站總解題數、答對／答錯數與答對率」。所有個人進度皆存於本機瀏覽器，支援 JSON 匯出／匯入備份。另有「<strong>一鍵離線快取全站題庫</strong>」（斷網也能刷題）與右上角<strong>深淺色主題／低網速省流模式</strong>切換。
+                  統計頁提供「<strong>客觀修為積分與江湖境界</strong>」、「<strong>公開江湖修為排行榜</strong>」，並紀錄個人熟練度、錯題本（支援「一鍵特訓」）、珍藏題目與重點清單，同時即時顯示「網站總解題數、答對／答錯數與答對率」。所有個人進度皆存於本機瀏覽器，支援 JSON 匯出／匯入備份。另有「<strong>一鍵離線快取全站題庫</strong>」（斷網也能刷題）與右上角<strong>深淺色主題／低網速省流模式</strong>切換。
                 </p>
               </section>
 

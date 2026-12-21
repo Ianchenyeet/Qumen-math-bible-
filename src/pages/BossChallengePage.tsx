@@ -239,6 +239,7 @@ export function BossChallengePage() {
     recordBossSignature,
     markBossSolved,
     allBossesCleared,
+    goldThemeUnlocked,
     goldTheme,
     toggleGoldTheme,
   } = useApp();
@@ -356,9 +357,9 @@ export function BossChallengePage() {
             華山絕頂 · 五絕魔王試煉
           </h1>
           <p className="text-xs sm:text-sm text-[var(--text-muted)] leading-relaxed max-w-2xl">
-            共收錄 <strong className="text-[var(--text-ink)]">20 題</strong>（每級 4 題），每次重新開啟密境皆會從各級隨機抽取 1 題，防止背答案！每破一關可得一枚「五絕印信」；五關全破即解鎖隱藏限定「
-            <strong className="text-[var(--gold-ochre)]">黑金秘笈</strong>」主題、頂部「
-            <strong className="text-[var(--gold-ochre)]">宗師金印</strong>」與《華山論劍 · 破關帖》英雄榜。
+            共收錄 <strong className="text-[var(--text-ink)]">20 題</strong>（每級 4 題），每次重新開啟密境皆會從各級隨機抽取 1 題，防止背答案！每破一關可得一枚「五絕印信」；破滿 <strong className="text-[var(--gold-ochre)]">3 關</strong>即解鎖隱藏限定「
+            <strong className="text-[var(--gold-ochre)]">黑金秘笈</strong>」主題；五關全破可晉升頂部「
+            <strong className="text-[var(--gold-ochre)]">宗師金印</strong>」、領取《華山論劍 · 破關帖》並於英雄榜題名留念。
           </p>
         </div>
 
@@ -533,6 +534,37 @@ export function BossChallengePage() {
         </section>
       )}
 
+      {/* 3-Boss Milestone Reward Panel (Black-Gold theme unlocked before full 5-boss clear) */}
+      {activeTab === 'challenge' && goldThemeUnlocked && !allBossesCleared && (
+        <section className="no-print">
+          <div className="classical-frame rounded-md p-5 border-l-[4px] border-l-[var(--gold-ochre)] flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <Sparkles className="w-5 h-5 text-[var(--gold-ochre)] shrink-0" />
+              <div>
+                <h2 className="font-serif-tc font-bold text-base sm:text-lg text-[var(--gold-ochre)]">
+                  已破 {solvedCount} 關！隱藏「黑金秘笈」主題已解鎖
+                </h2>
+                <p className="text-xs text-[var(--text-muted)]">
+                  再破 <strong className="text-[var(--text-ink)]">{5 - solvedCount}</strong> 關即可五絕全破，晉升頂部「宗師金印」並於英雄榜題名留念。
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={toggleGoldTheme}
+              className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-sm text-xs font-serif-tc font-semibold cursor-pointer ${
+                goldTheme
+                  ? 'border border-[var(--gold-ochre)] bg-[var(--gold-ochre)]/20 text-[var(--gold-ochre)]'
+                  : 'bg-[var(--gold-ochre)] text-[#15130f] hover:opacity-90'
+              }`}
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>{goldTheme ? '切換回原色主題' : '啟用「黑金秘笈」主題'}</span>
+            </button>
+          </div>
+        </section>
+      )}
+
       {/* Grand Reward Panel (unlocked when all 5 cleared) */}
       {activeTab === 'challenge' && allBossesCleared && (
         <section className="space-y-4">
@@ -545,7 +577,7 @@ export function BossChallengePage() {
                     華山五絕全破！宗師獎勵已全數解鎖
                   </h2>
                   <p className="text-xs text-[var(--text-muted)]">
-                    左上角「瞿門」印章已晉升為「宗師金印」，並解鎖隱藏限定「黑金秘笈（鎏金墨玉）」主題。
+                    左上角「瞿門」印章已晉升為「宗師金印」，您已解鎖「黑金秘笈」主題，現在可於下方簽署《華山論劍 · 破關帖》並題名英雄榜。
                   </p>
                 </div>
               </div>

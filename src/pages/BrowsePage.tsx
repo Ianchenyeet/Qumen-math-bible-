@@ -503,9 +503,15 @@ export function BrowsePage() {
                 className="w-full px-3 py-2 rounded-sm border border-[var(--border-ink)] bg-[var(--bg-subtle)]/60 text-sm text-[var(--text-ink)]"
               >
                 <option value="all">全部難度</option>
-                {[1, 2, 3, 4, 5].map((d) => (
+                {[
+                  { d: 1, label: '★1 基礎' },
+                  { d: 2, label: '★2 中偏易' },
+                  { d: 3, label: '★3 中偏難' },
+                  { d: 4, label: '★4 進階' },
+                  { d: 5, label: '★5 壓軸' },
+                ].map(({ d, label }) => (
                   <option key={d} value={String(d)}>
-                    ★ {d} 級
+                    {label}
                   </option>
                 ))}
               </select>

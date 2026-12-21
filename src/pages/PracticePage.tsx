@@ -1693,7 +1693,7 @@ const TIMER_PACE_META: Array<{ key: TimerPace; label: string; desc: string }> = 
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <label className="block text-sm font-serif-tc font-semibold">
-                難度篩選（未選代表全難度，可複選）
+                四、難度篩選（未選代表全難度，可複選）
               </label>
               {selectedDifficulties.length > 0 && (
                 <button
@@ -1736,7 +1736,7 @@ const TIMER_PACE_META: Array<{ key: TimerPace; label: string; desc: string }> = 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-serif-tc font-semibold mb-2">
-                四、自訂出題數量（上限 {maxPoolSize} 題）
+                五、自訂出題數量（上限 {maxPoolSize} 題）
               </label>
               <div className="flex flex-wrap items-center gap-2">
                 <input
@@ -1772,7 +1772,7 @@ const TIMER_PACE_META: Array<{ key: TimerPace; label: string; desc: string }> = 
 
             <div>
               <label className="block text-sm font-serif-tc font-semibold mb-2">
-                五、題庫範圍
+                六、題庫範圍
               </label>
               <select
                 value={statusPool}
@@ -1790,7 +1790,7 @@ const TIMER_PACE_META: Array<{ key: TimerPace; label: string; desc: string }> = 
           {/* Countdown timer */}
           <div className="space-y-2.5">
             <label className="block text-sm font-serif-tc font-semibold">
-              六、倒數計時（選填）
+              七、倒數計時（選填）
             </label>
             <div className="flex flex-wrap gap-2">
               <button
