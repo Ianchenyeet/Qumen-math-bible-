@@ -23,7 +23,7 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
 
   // Cache-first for immutable hashed assets & cover image
-  if (url.pathname.startsWith('/assets/') || url.pathname === '/og-cover.jpg') {
+  if (url.pathname.startsWith('/assets/') || url.pathname === '/og-cover.jpg' || url.pathname === '/loading.gif') {
     event.respondWith(
       caches.match(req).then((cached) => {
         if (cached) return cached;

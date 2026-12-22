@@ -1,23 +1,18 @@
 import { RotateCcw } from 'lucide-react';
 
-export function PageSkeleton({ cards = 4 }: { cards?: number }) {
+export function PageSkeleton({ cards: _cards = 4 }: { cards?: number }) {
+  void _cards;
   return (
-    <div className="space-y-4">
-      <div className="classical-frame rounded-md p-6 space-y-3">
-        <div className="h-4 w-32 bg-[var(--bg-subtle)] rounded-sm" />
-        <div className="h-7 w-60 bg-[var(--bg-subtle)] rounded-sm" />
-        <div className="h-3.5 w-3/4 bg-[var(--bg-subtle)] rounded-sm" />
-      </div>
-      {Array.from({ length: cards }).map((_, idx) => (
-        <div key={idx} className="classical-frame rounded-md p-4 space-y-2.5">
-          <div className="flex items-center gap-2">
-            <div className="h-4 w-16 bg-[var(--bg-subtle)] rounded-sm" />
-            <div className="h-4 w-24 bg-[var(--bg-subtle)] rounded-sm" />
-          </div>
-          <div className="h-4 w-full bg-[var(--bg-subtle)] rounded-sm" />
-          <div className="h-4 w-2/3 bg-[var(--bg-subtle)] rounded-sm" />
-        </div>
-      ))}
+    <div className="classical-frame rounded-md px-6 py-12 sm:py-16 flex flex-col items-center justify-center gap-3 text-center">
+      <img
+        src="/loading.gif"
+        alt="載入中"
+        className="w-24 sm:w-28 h-auto rounded-md"
+        style={{ imageRendering: 'pixelated' }}
+      />
+      <p className="font-serif-tc text-xs sm:text-sm text-[var(--text-muted)] tracking-widest">
+        正在翻閱秘笈⋯⋯
+      </p>
     </div>
   );
 }
