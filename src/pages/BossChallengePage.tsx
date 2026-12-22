@@ -220,8 +220,9 @@ function BossCard({ boss, solvedAt, onSolved }: BossCardProps) {
               <span className="font-serif-tc font-bold text-sm text-[var(--gold-ochre)]">
                 宗師詳解
               </span>
-              <span className="text-xs font-mono text-[var(--text-muted)]">
-                參考答案：{boss.answer}
+              <span className="inline-flex items-center gap-1 text-xs font-mono text-[var(--text-muted)]">
+                <span>參考答案：</span>
+                <MathContent content={boss.answer} inline className="text-current" />
               </span>
             </div>
             <MathContent content={boss.explanation} className="text-sm" />

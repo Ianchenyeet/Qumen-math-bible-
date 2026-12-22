@@ -363,7 +363,10 @@ export function SpeedRunPage() {
                   ) : (
                     <>
                       <XCircle className="w-4 h-4" />
-                      <span>答錯，參考答案：{current.section.answer}</span>
+                      <span className="inline-flex flex-wrap items-center gap-1">
+                        <span>答錯，參考答案：</span>
+                        <MathContent content={current.section.answer} inline className="text-current" />
+                      </span>
                     </>
                   )}
                 </span>

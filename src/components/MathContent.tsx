@@ -6,6 +6,39 @@ import { marked } from 'marked';
 interface MathContentProps {
   content: string;
   className?: string;
+  inline?: boolean;
+}
+
+function escapeHtml(str: string): string {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function renderInlineMath(raw: string): string {
+  if (!raw) return '';
+  const mathTokens: string[] = [];
+  let text = raw.replace(/\$(?!\$)((?:\\.|[^$\\\n])+?)\$/g, (_, expr: string) => {
+    const idx = mathTokens.length;
+    let rendered: string;
+    try {
+      rendered = katex.renderToString(expr.trim(), {
+        displayMode: false,
+        throwOnError: false,
+        strict: false,
+        trust: (ctx) => ctx.command === '\\htmlClass',
+      });
+    } catch {
+      rendered = `<code>${escapeHtml(expr)}</code>`;
+    }
+    mathTokens.push(rendered);
+    return `@@MATH_INLINE_${idx}@@`;
+  });
+  text = escapeHtml(text);
+  return text.replace(/@@MATH_INLINE_(\d+)@@/g, (_, idxStr: string) => {
+    return mathTokens[Number(idxStr)] ?? '';
+  });
 }
 
 function renderLatexAndMarkdown(raw: string): string {
@@ -90,8 +123,20 @@ function renderLatexAndMarkdown(raw: string): string {
   return html;
 }
 
-export function MathContent({ content, className = '' }: MathContentProps) {
-  const html = useMemo(() => renderLatexAndMarkdown(content), [content]);
+export function MathContent({ content, className = '', inline = false }: MathContentProps) {
+  const html = useMemo(
+    () => (inline ? renderInlineMath(content) : renderLatexAndMarkdown(content)),
+    [content, inline]
+  );
+
+  if (inline) {
+    return (
+      <span
+        className={className || 'text-current'}
+        dangerouslySetInnerHTML={{ __html: html }}
+      />
+    );
+  }
 
   return (
     <div

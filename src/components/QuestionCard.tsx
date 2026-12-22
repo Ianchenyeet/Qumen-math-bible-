@@ -324,7 +324,7 @@ export function QuestionCard({
           <div className="inline-flex items-center gap-2 text-xs font-serif-tc text-[var(--mineral-blue)] border-l-2 border-[var(--mineral-blue)] pl-2.5 py-0.5 bg-[var(--bg-subtle)]/50 pr-3 rounded-r-sm">
             <span>變體 {activeVariantObj.key}</span>
             <span>·</span>
-            <span>{activeVariantObj.title}</span>
+            <MathContent content={activeVariantObj.title} inline className="text-current" />
           </div>
         )}
 
@@ -411,9 +411,14 @@ export function QuestionCard({
                           : 'border-[var(--seal-red)]/40 bg-[var(--seal-red)]/12 text-[var(--seal-red)]'
                       }`}
                     >
-                      {isChoiceCorrect
-                        ? `答對了！${pickWuxiaPraise(`${question.id}-${activeVersion}`)}`
-                        : `答錯了，正確答案：${currentSection.answer}`}
+                      {isChoiceCorrect ? (
+                        `答對了！${pickWuxiaPraise(`${question.id}-${activeVersion}`)}`
+                      ) : (
+                        <span className="inline-flex flex-wrap items-center gap-1">
+                          <span>答錯了，正確答案：</span>
+                          <MathContent content={currentSection.answer} inline className="text-current" />
+                        </span>
+                      )}
                     </div>
                     <button
                       type="button"
